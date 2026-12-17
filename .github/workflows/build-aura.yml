@@ -9,11 +9,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_16.2.app || sudo xcode-select -s /Applications/Xcode_16.1.app || true
-
       - name: Show Xcode
         run: xcodebuild -version
+      - name: List SDKs
+        run: xcodebuild -showsdks
 
       - name: Build unsigned Aura IPA
         run: |
