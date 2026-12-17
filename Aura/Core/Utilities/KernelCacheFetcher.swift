@@ -12,7 +12,7 @@ func syskcpath() -> String? {
     return "/private/preboot/\(hash)/System/Library/Caches/com.apple.kernelcaches/kernelcache"
 }
 
-func swissKnifeKernelCachePath() -> String? {
+func auraToolsKernelCachePath() -> String? {
     guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return nil }
     return docs.appendingPathComponent("kernelcache").path
 }
@@ -37,7 +37,7 @@ func fetchkcache() -> Bool {
         return false
     }
 
-    guard let outpath = swissKnifeKernelCachePath() else {
+    guard let outpath = auraToolsKernelCachePath() else {
         globallogger.log(L("(fetchkcache) Не удалось создать путь для сохранения кэша ядра."))
         return false
     }

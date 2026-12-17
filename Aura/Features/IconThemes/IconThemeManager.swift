@@ -12,7 +12,7 @@ import UIKit
 
 
 @_silgen_name("AuraClearIconCache")
-private func c_swissKnifeClearIconCache()
+private func c_auraToolsClearIconCache()
 
 private func clearIconCache() {
     if let sym = dlsym(dlopen(nil, RTLD_NOW), "AuraClearIconCache") {
