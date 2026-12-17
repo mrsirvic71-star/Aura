@@ -1,0 +1,28 @@
+name: Build Aura IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.2.app || sudo xcode-select -s /Applications/Xcode_16.1.app || true
+
+      - name: Show Xcode
+        run: xcodebuild -version
+
+      - name: Build unsigned Aura IPA
+        run: |
+          chmod +x build_aura_ipa.sh
+          ./build_aura_ipa.sh
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aura-unsigned-IPA
+          path: Aura.ipa
+          if-no-files-found: error
