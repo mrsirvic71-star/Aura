@@ -38,7 +38,7 @@ public struct AppIcon: View {
                 .frame(width: 64, height: 64)
                 .background(Color(.systemGray6))
                 .clipShape(RoundedRectangle(cornerRadius: 18))
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18))
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18))
         } else {
             image
                 .resizable()
@@ -114,7 +114,7 @@ public struct LinkCreditIcon: View {
                     .frame(width: 40, height: 40)
                     .background(Color(.systemGray6))
                     .clipShape(Circle())
-                    .glassEffect(.regular, in: Circle())
+                    .background(.ultraThinMaterial, in: Circle())
             } placeholder: {
                 ProgressView()
                     .frame(width: 40, height: 40)

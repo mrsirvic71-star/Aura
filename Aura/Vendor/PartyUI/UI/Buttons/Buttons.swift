@@ -88,7 +88,7 @@ public struct FancyButtonStyle: PrimitiveButtonStyle {
                 .foregroundStyle(isEnabled ? color : Color.gray)
                 .frame(maxWidth: useFullWidth ? .infinity : nil)
                 .padding()
-                .glassEffect(.regular.interactive().tint(isEnabled ? color.opacity(0.2) : Color(.systemGray).opacity(0.2)), in: shape)
+                .background(.ultraThinMaterial, in: shape)
                 .onTapGesture(perform: configuration.trigger)
         } else {
             configuration.label
