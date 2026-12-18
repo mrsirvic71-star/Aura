@@ -32,6 +32,7 @@ struct SettingsView: View {
     @AppStorage("loggerNoBS") private var loggerNoBS: Bool = true
 
     @AppStorage("showFMInTabs") private var showFMInTabs: Bool = true
+    @AppStorage("snowEnabled") private var snowEnabled: Bool = true
     @AppStorage("selectedFMAppsDisplayMode") private var selectedFMAppsDisplayMode: fmAppsDisplayMode = .appName
     @AppStorage("fmRecursiveSearch") private var fmRecursiveSearch: Bool = false
     @AppStorage("rcDockUnlimited") private var rcDockUnlimited: Bool = false
@@ -179,6 +180,7 @@ struct SettingsView: View {
         Section {
             Toggle("Работа в фоне (Keep Alive)", isOn: $keepAlive)
             Toggle("Компактный вывод журнала (без разделителей)", isOn: $loggerNoBS)
+            Toggle("❄ Новогодний снег", isOn: $snowEnabled)
 
             Picker("Отображение журнала", selection: $selectedlogdisplaymode) {
                 ForEach(logsdisplaymode.allCases, id: \.self) { mode in

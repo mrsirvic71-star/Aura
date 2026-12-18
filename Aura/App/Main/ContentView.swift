@@ -271,6 +271,9 @@ struct ContentView: View {
                 theme.canvasBackground
                     .ignoresSafeArea()
 
+                SnowOverlayView()
+                    .ignoresSafeArea()
+
                 List {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Aura")

@@ -130,6 +130,36 @@ public struct SectionPlatter: ViewModifier {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
-            .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: cornerRad.platter))
+            .background(
+                ZStack {
+                    // Жидкое стекло: размытый материал + внутреннее свечение.
+                    RoundedRectangle(cornerRadius: cornerRad.platter)
+                        .fill(.ultraThinMaterial)
+                    RoundedRectangle(cornerRadius: cornerRad.platter)
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.10), Color.white.opacity(0.02)],
+                                startPoint: .topLeading, endPoint: .bottomTrailing
+                            )
+                        )
+                    VStack {
+                        RoundedRectangle(cornerRadius: cornerRad.platter)
+                            .fill(LinearGradient(colors: [Color.white.opacity(0.22), .clear],
+                                                 startPoint: .top, endPoint: .center))
+                            .frame(height: 22)
+                        Spacer()
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: cornerRad.platter))
+                }
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRad.platter)
+                    .stroke(
+                        LinearGradient(colors: [Color.white.opacity(0.3), Color.white.opacity(0.06)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing),
+                        lineWidth: 1
+                    )
+            )
+            .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
     }
 }
