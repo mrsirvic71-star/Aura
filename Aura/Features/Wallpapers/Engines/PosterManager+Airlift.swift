@@ -247,6 +247,9 @@ extension PosterManager {
 
         _ = try? TendiesDepthFix.apply(to: tempExtractDir)
         let descriptors = findDescriptors(in: tempExtractDir, defaultExt: collectionsBundleID)
+        // Как и в Escape-движке: меняем ID/post UUID, иначе PosterBoard считает
+        // пакет уже установленным и не применяет его.
+        for desc in descriptors { try? randomizeWallpaperId(url: desc.url) }
 
         await MainActor.run { self.setTargetProgress(0.35, text: "Airlift: " + L("Запись в %@...", "PosterBoard")) }
 
@@ -259,6 +262,13 @@ extension PosterManager {
         ) { progressVal, statusText in
             self.reportProgress(progressVal, text: statusText)
         }
+
+        // Воздушная инъекция записывает файлы, но PosterBoard кэширует的状态.
+        // Чистим БД и перезапускаем службы — иначе новые обои не появляются.
+        await MainActor.run { self.setTargetProgress(0.90, text: L("Очистка баз и перезапуск служб обоев...")) }
+        cleanDatabases()
+        reloadPosterServices()
+        _ = await AirliftFastEngine.shared.respring(pairingPath: pairingPath)
 
         stopLiveProgressEngine()
 
