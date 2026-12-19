@@ -302,7 +302,6 @@ struct ContentView: View {
                                     LinearGradient(colors: [.white, theme.accent],
                                                    startPoint: .leading, endPoint: .trailing)
                                 )
-                                .kerning(-0.8)
                         }
                         Text("С Рождеством и Новым годом ✨")
                             .font(.subheadline.weight(.medium))
