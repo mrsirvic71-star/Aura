@@ -961,6 +961,22 @@ struct ContentView: View {
                     tint: .pink
                 )
             }
+            NavigationLink { CarrierNameEditorView() } label: {
+                ActionRowLabel(
+                    title: "Оператор и сеть",
+                    subtitle: "Имя оператора и тип сети в статус-баре",
+                    systemImage: "antenna.radiowaves.left.and.right",
+                    tint: WinterGlass.gold
+                )
+            }
+            NavigationLink { TendiesGalleryView() } label: {
+                ActionRowLabel(
+                    title: "Галерея обоев",
+                    subtitle: "Анимированные .tendies и свои обои",
+                    systemImage: "photo.stack.fill",
+                    tint: .purple
+                )
+            }
         }
     }
 

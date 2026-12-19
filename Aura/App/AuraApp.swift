@@ -53,6 +53,7 @@ struct AuraApp: App {
                 .environment(\.locale, Locale(identifier: AppLocalization.selectedLanguageCode))
                 .environmentObject(mgr)
                 .overlay {
+                    IOSVersionOnboarding()
                     if mgr.showrespring {
                         RespringView()
                             .brightness(-1.0)
