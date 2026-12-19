@@ -50,23 +50,37 @@ struct CarrierNameEditorView: View {
         let network = restore ? "" : carrierNetwork
         DispatchQueue.global(qos: .userInitiated).async {
             do {
-                try Hotd0gEngine.withAccess(path: plistPath, createDir: false, requireWritable: true) { path in
-                    var dict = (NSDictionary(contentsOfFile: path) as? [String: Any]) ?? [:]
+                // iOS 27.0–27.2: worse_query; 27.3+: hotd0g.
+                let writePlist: (String) throws -> Void = { path in
+                    guard let dict = NSMutableDictionary(contentsOfFile: path) else {
+                        throw NSError(domain: "Carrier", code: 1,
+                                      userInfo: [NSLocalizedDescriptionKey: "Не удалось прочитать plist"])
+                    }
                     if originalName.isEmpty, let current = dict["SBCarrierName"] as? String, !current.isEmpty {
                         DispatchQueue.main.async { originalName = current }
                     }
                     if name.isEmpty {
-                        dict.removeValue(forKey: "SBCarrierName")
-                        dict.removeValue(forKey: "SBSetCachedOperatorName")
+                        dict.removeObject(forKey: "SBCarrierName")
+                        dict.removeObject(forKey: "SBSetCachedOperatorName")
                     } else {
-                        dict["SBCarrierName"] = name
-                        dict["SBSetCachedOperatorName"] = network.isEmpty ? name : "\(name) \(network)"
+                        dict.setObject(name, forKey: "SBCarrierName" as NSCopying)
+                        dict.setObject(network.isEmpty ? name : "\(name) \(network)",
+                                       forKey: "SBSetCachedOperatorName" as NSCopying)
                     }
-                    (dict as NSDictionary).write(toFile: path, atomically: true)
+                    // In-place запись (без atomically) — не меняем inode.
+                    guard dict.write(toFile: path, atomically: false) else {
+                        throw NSError(domain: "Carrier", code: 2,
+                                      userInfo: [NSLocalizedDescriptionKey: "Не удалось записать plist"])
+                    }
+                }
+                do {
+                    try PosterManager.carrierWrite(path: plistPath, body: writePlist)
+                } catch {
+                    try Hotd0gEngine.withAccess(path: plistPath, createDir: false, requireWritable: true, body: writePlist)
                 }
                 DispatchQueue.main.async {
                     if restore { enabled = false; carrierName = ""; carrierNetwork = "" }
-                    mgr.respring()   // быстрый респринг, не долгая перезагрузка
+                    mgr.respring()   // быстрый респринг
                 }
             } catch {
                 DispatchQueue.main.async {

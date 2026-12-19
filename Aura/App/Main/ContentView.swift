@@ -803,6 +803,8 @@ struct ContentView: View {
                         systemImage: "play.circle.fill"
                     )
                 }
+                Text(L("На iOS 27 hotd0g использует службу Siri/Команд. Если приложение вылетает или «Запустить» не помогает — перезагрузите iPhone (это перезапускает службу) и повторите. Убедитесь, что подпись сохраняет bundle ID приложения."))
+                    .font(.caption).foregroundColor(.secondary)
             }
 
             if let hotd0gErrorMessage, !hotd0gErrorMessage.isEmpty {

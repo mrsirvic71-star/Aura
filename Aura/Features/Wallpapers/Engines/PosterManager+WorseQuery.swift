@@ -469,6 +469,11 @@ extension PosterManager {
         return handle
     }
 
+    /// Публичный доступ дляписков/записи системных plist (смена оператора и т.п.).
+    nonisolated static func carrierWrite(path: String, body: (String) throws -> Void) throws {
+        try withWorseQueryAccess(path: path, createDir: false, body: body)
+    }
+
     nonisolated static func withWorseQueryAccess<T>(path: String, createDir: Bool = false, body: () throws -> T) throws -> T {
         guard let group = Self.resolveWorseQueryAppGroup() else {
             throw PosterWorseQueryError.missingAppGroup
