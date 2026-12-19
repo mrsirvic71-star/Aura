@@ -293,6 +293,17 @@ struct TendiesEditorView: View {
                 }
             ), supportsOpacity: false)
 
+            Toggle(isOn: Binding(
+                get: { model.document.snowEnabled },
+                set: { value in model.document.snowEnabled = value; model.generatedURL = nil }
+            )) {
+                HStack(spacing: 8) {
+                    Image(systemName: "snowflake").foregroundColor(.cyan)
+                    Text(L("❄ Снег на обоях"))
+                }
+            }
+            .tintCompat(.cyan)
+
             sliderRow(
                 title: L("Яркость"),
                 valueText: "\(Int((model.currentLayer.brightness * 100).rounded()))%",

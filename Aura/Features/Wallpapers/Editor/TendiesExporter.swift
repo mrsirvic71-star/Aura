@@ -37,7 +37,7 @@ enum TendiesExporter {
 
         progress(0.04, L("Рендеринг экрана блокировки…"))
         let size = await MainActor.run { document.resolution.pixelSize() }
-        let lockImage = try render(data: lockData, layer: document.lock, background: document.background, size: size)
+        let lockImage = try render(data: lockData, layer: document.lock, background: document.background, size: size, snow: document.snowEnabled)
         try Task.checkCancellation()
         let canReuseLock = homeData == lockData && document.home == document.lock
         progress(0.36, canReuseLock ? L("Экраны совпадают, повторный рендеринг не нужен…") : L("Рендеринг домашнего экрана…"))
@@ -45,7 +45,7 @@ enum TendiesExporter {
         if canReuseLock {
             homeImage = lockImage
         } else {
-            homeImage = try render(data: homeData, layer: document.home, background: document.background, size: size)
+            homeImage = try render(data: homeData, layer: document.home, background: document.background, size: size, snow: document.snowEnabled)
         }
         try Task.checkCancellation()
 
@@ -177,7 +177,7 @@ enum TendiesExporter {
         return TendiesResolution(rawValue: pixels)
     }
 
-    private static func render(data: Data, layer: TendiesLayer, background: TendiesRGBColor, size: CGSize) throws -> UIImage {
+    private static func render(data: Data, layer: TendiesLayer, background: TendiesRGBColor, size: CGSize, snow: Bool) throws -> UIImage {
         guard let image = UIImage(data: data), image.size.width > 0, image.size.height > 0 else {
             throw TendiesEditorError.unsupportedImage
         }
@@ -207,6 +207,7 @@ enum TendiesExporter {
             cg.rotate(by: -layer.rotation * .pi / 180)
             image.draw(in: CGRect(x: -drawSize.width / 2, y: -drawSize.height / 2, width: drawSize.width, height: drawSize.height))
             cg.restoreGState()
+            if snow { drawSnow(in: cg, size: target) }
         }
         guard layer.brightness != 0 || layer.blur > 0 else { return rendered }
         guard var ci = CIImage(image: rendered) else { throw TendiesEditorError.exportFailed }
@@ -228,6 +229,32 @@ enum TendiesExporter {
         let context = CIContext(options: [.cacheIntermediates: false])
         guard let cg = context.createCGImage(ci, from: extent) else { throw TendiesEditorError.exportFailed }
         return UIImage(cgImage: cg, scale: 1, orientation: .up)
+    }
+
+    /// Новогодний снег: детерминированные хлопья разного размера и прозрачности.
+    private static func drawSnow(in cg: CGContext, size: CGSize) {
+        cg.saveGState()
+        let count = 140
+        for i in 0..<count {
+            let seed = Double(i * 2654435761 % 100000) / 100000.0
+            let seed2 = Double(i * 40503 % 99991) / 99991.0
+            let x = size.width * CGFloat(seed)
+            let y = size.height * CGFloat(seed2)
+            let r = CGFloat(1.5 + (seed * 4.5))
+            let alpha = CGFloat(0.25 + seed2 * 0.55)
+            cg.setFillColor(UIColor.white.withAlphaComponent(alpha).cgColor)
+            cg.beginPath()
+            cg.addArc(withCenter: CGPoint(x: x, y: y), radius: r, startAngle: 0, endAngle: .pi * 2, clockwise: true)
+            cg.fillPath()
+            // Лёгкое свечение вокруг крупных хлопьев.
+            if r > 3 {
+                cg.setFillColor(UIColor.white.withAlphaComponent(alpha * 0.25).cgColor)
+                cg.beginPath()
+                cg.addArc(withCenter: CGPoint(x: x, y: y), radius: r * 2.4, startAngle: 0, endAngle: .pi * 2, clockwise: true)
+                cg.fillPath()
+            }
+        }
+        cg.restoreGState()
     }
 
     private static func writeMetadata(document: TendiesDocument, descriptor: URL, version: URL, contents: URL, wallpaper: URL, bundleName: String) throws {

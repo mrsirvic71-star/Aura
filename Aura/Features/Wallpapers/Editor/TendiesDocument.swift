@@ -85,8 +85,26 @@ nonisolated struct TendiesDocument: Codable, Equatable {
     var resolution = TendiesResolution.device
     var background = TendiesRGBColor()
     var linksScreens = true
+    /// Новогодний снег, добавляется поверх обоев при экспорте.
+    var snowEnabled: Bool = false
     var lock = TendiesLayer.empty
     var home = TendiesLayer.empty
+
+    enum CodingKeys: String, CodingKey {
+        case name, identifier, resolution, background, linksScreens, snowEnabled, lock, home
+    }
+
+    nonisolated init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? L("Мои обои")
+        identifier = try c.decodeIfPresent(Int.self, forKey: .identifier) ?? Int.random(in: 8000...9999)
+        resolution = try c.decodeIfPresent(TendiesResolution.self, forKey: .resolution) ?? .device
+        background = try c.decodeIfPresent(TendiesRGBColor.self, forKey: .background) ?? TendiesRGBColor()
+        linksScreens = try c.decodeIfPresent(Bool.self, forKey: .linksScreens) ?? true
+        snowEnabled = try c.decodeIfPresent(Bool.self, forKey: .snowEnabled) ?? false
+        lock = try c.decodeIfPresent(TendiesLayer.self, forKey: .lock) ?? .empty
+        home = try c.decodeIfPresent(TendiesLayer.self, forKey: .home) ?? .empty
+    }
 
     func layer(for screen: TendiesScreen) -> TendiesLayer {
         screen == .lock ? lock : home

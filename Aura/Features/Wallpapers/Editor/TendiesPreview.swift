@@ -38,6 +38,18 @@ struct TendiesPreview: View {
                 RoundedRectangle(cornerRadius: 30, style: .continuous)
                     .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
             )
+            .overlay(
+                // Жидкое стекло: мягкий блик по верхней кромке.
+                VStack {
+                    LinearGradient(colors: [Color.white.opacity(0.22), .clear],
+                                   startPoint: .top, endPoint: .center)
+                        .frame(height: 70)
+                    Spacer()
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+                .allowsHitTesting(false)
+            )
+            .shadow(color: .black.opacity(0.35), radius: 18, y: 10)
             .contentShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
             .gesture(moveGesture(in: size))
             .simultaneousGesture(scaleGesture)
