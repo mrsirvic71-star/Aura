@@ -37,14 +37,28 @@ struct TendiesEditorView: View {
 
     var body: some View {
         Form {
-            projectSection
-            previewSection
-            if model.currentSource != nil {
-                cropSection
-                appearanceSection
+            Section {
+            Toggle(isOn: Binding(
+                get: { model.document.snowEnabled },
+                set: { value in model.document.snowEnabled = value; model.generatedURL = nil }
+            )) {
+                HStack(spacing: 8) {
+                    Image(systemName: "snowflake").foregroundColor(.cyan)
+                    Text(L("❄ Снег на обоях"))
+                }
             }
-            exportSection
+            .tintCompat(.mint)
+            .disabled(model.isExporting || model.isImporting)
+            }.winterRow()
+            projectSection.winterRow()
+            previewSection.winterRow()
+            if model.currentSource != nil {
+                cropSection.winterRow()
+                appearanceSection.winterRow()
+            }
+            exportSection.winterRow()
         }
+        .winterSurface()
         .navigationTitle(L("Редактор обоев"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbarContent }
@@ -162,6 +176,8 @@ struct TendiesEditorView: View {
 
             TendiesPreview(
                 image: model.currentSource?.preview,
+                snowEnabled: model.document.snowEnabled,
+                exportSize: model.document.resolution.pixelSize(),
                 layer: model.currentLayer,
                 background: model.document.background,
                 screen: model.selectedScreen,
@@ -292,17 +308,6 @@ struct TendiesEditorView: View {
                     model.generatedURL = nil
                 }
             ), supportsOpacity: false)
-
-            Toggle(isOn: Binding(
-                get: { model.document.snowEnabled },
-                set: { value in model.document.snowEnabled = value; model.generatedURL = nil }
-            )) {
-                HStack(spacing: 8) {
-                    Image(systemName: "snowflake").foregroundColor(.cyan)
-                    Text(L("❄ Снег на обоях"))
-                }
-            }
-            .tintCompat(.cyan)
 
             sliderRow(
                 title: L("Яркость"),

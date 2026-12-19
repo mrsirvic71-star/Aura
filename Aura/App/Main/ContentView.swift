@@ -102,6 +102,7 @@ struct FluidPressButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .overlay(Capsule().strokeBorder(Color.white.opacity(configuration.isPressed ? 0.5 : 0.14)).allowsHitTesting(false))
             .scaleEffect(configuration.isPressed && !reduceMotion ? scaleAmount : 1.0)
             .opacity(configuration.isPressed ? 0.84 : 1.0)
             .animation(FluidSpring.interactive, value: configuration.isPressed)
@@ -145,6 +146,7 @@ struct IconTile<Glyph: View>: View {
         ZStack {
             RoundedRectangle(cornerRadius: size * Metrics.tileRadiusRatio, style: .continuous)
                 .fill(tileGradient(tint))
+                .overlay(RoundedRectangle(cornerRadius: size * Metrics.tileRadiusRatio).strokeBorder(Color.white.opacity(0.38)))
             glyph()
         }
         .frame(width: size, height: size)
@@ -203,10 +205,10 @@ struct CustomSectionHeader: View {
         HStack(spacing: 6) {
             Image(systemName: icon)
                 .font(.subheadline)
-                .foregroundColor(.secondary)
+                .foregroundColor(WinterGlass.gold)
             Text(L(title))
                 .font(.subheadline.weight(.semibold))
-                .foregroundColor(.secondary)
+                .foregroundColor(.mint)
         }
         .textCase(nil)
         .padding(.leading, 4)
@@ -226,6 +228,37 @@ struct AppStyledIcon: View {
                 .font(.system(size: size * 0.5, weight: .semibold))
                 .foregroundColor(iconColor)
         }
+    }
+}
+
+struct WinterGlass: View {
+    static let gold = Color(red: 1, green: 0.82, blue: 0.45)
+    var radius: CGFloat = 22
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        shape.fill(.ultraThinMaterial)
+            .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.16), .green.opacity(0.07),
+                                                         .black.opacity(0.18)],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing)))
+            .overlay(shape.strokeBorder(LinearGradient(colors: [Self.gold.opacity(0.65), .white.opacity(0.06),
+                                                                 .mint.opacity(0.32)],
+                                                       startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+            .allowsHitTesting(false)
+    }
+}
+
+extension View {
+    func winterRow() -> some View {
+        self.listRowBackground(WinterGlass().padding(.vertical, 2))
+            .listRowSeparator(.hidden)
+    }
+
+    func winterSurface() -> some View {
+        self.scrollBackgroundHiddenCompat()
+            .background(AdaptivePalette(isDark: true).newYearBackground.ignoresSafeArea())
+            .tint(WinterGlass.gold)
+            .environment(\.colorScheme, .dark)
     }
 }
 
@@ -281,89 +314,97 @@ struct ContentView: View {
     var body: some View {
         NavigationView {
             ZStack {
-                theme.newYearBackground
+                AdaptivePalette(isDark: true).newYearBackground
                     .ignoresSafeArea()
 
                 SnowOverlayView()
                     .ignoresSafeArea()
 
                 List {
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack(spacing: 10) {
+                    VStack(spacing: 14) {
+                        ZStack {
+                            Circle().fill(Color.mint.opacity(0.13))
+                            Circle().strokeBorder(LinearGradient(colors: [WinterGlass.gold, .mint, .red],
+                                startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 3)
+                            Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1).padding(8)
                             Image(systemName: "tree.fill")
-                                .font(.system(size: 30))
-                                .foregroundStyle(
-                                    LinearGradient(colors: [.green, Color(red: 0.9, green: 0.75, blue: 0.2)],
-                                                   startPoint: .top, endPoint: .bottom)
-                                )
-                            Text("Aura")
-                                .font(.system(size: 36, weight: .heavy, design: .rounded))
-                                .foregroundStyle(
-                                    LinearGradient(colors: [.white, theme.accent],
-                                                   startPoint: .leading, endPoint: .trailing)
-                                )
+                                .font(.system(size: 48, weight: .medium))
+                                .foregroundStyle(LinearGradient(colors: [WinterGlass.gold, .mint],
+                                                               startPoint: .top, endPoint: .bottom))
+                            Image(systemName: "snowflake").foregroundColor(.white).offset(x: 41, y: -38)
                         }
-                        Text("С Рождеством и Новым годом ✨")
+                        .frame(width: 116, height: 116)
+                        .shadow(color: .mint.opacity(0.4), radius: 16)
+                        .accessibilityHidden(true)
+                        Text("Aura")
+                            .font(.system(size: 44, weight: .heavy, design: .rounded))
+                            .foregroundStyle(LinearGradient(colors: [.white, WinterGlass.gold, .orange],
+                                                           startPoint: .topLeading, endPoint: .bottomTrailing))
+                        Text(L("С Рождеством и Новым годом ✨"))
                             .font(.subheadline.weight(.medium))
-                            .foregroundStyle(theme.accent.opacity(0.9))
-
+                            .multilineTextAlignment(.center)
                         AuthorBannerView()
                     }
+                    .padding(20)
+                    .frame(maxWidth: .infinity)
+                    .background(WinterGlass(radius: 32))
                     .listRowBackground(Color.clear)
                     .hideRowSeparatorCompat()
                     .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 12, trailing: 16))
 
                     DeviceStatusHeaderView(mgr: mgr)
-                        .listRowBackground(Color.clear)
+                        .winterRow()
                         .hideRowSeparatorCompat()
                         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
 
-                    exploitEngineSection
+                    exploitEngineSection.winterRow()
 
                     if selectedExploit == .darkSword {
-                        manualExploitControlSection
+                        manualExploitControlSection.winterRow()
                     }
 
                     if selectedExploit == .airlift || selectedExploit == .sparseRestore || selectedExploit == .bookRestore {
-                        AirliftStatusView(mgr: mgr)
+                        AirliftStatusView(mgr: mgr).winterRow()
                     }
 
                     if selectedExploit == .hotd0g {
-                        hotd0gExploitControlSection
+                        hotd0gExploitControlSection.winterRow()
                     }
 
                     if selectedExploit == .kfd {
-                        kfdStatusSection
+                        kfdStatusSection.winterRow()
                     }
 
-                    exploitStatusSection
+                    exploitStatusSection.winterRow()
 
                     if selectedExploit?.supports(.passcode, sandboxReady: mgr.sbxready) == true {
-                        passcodeThemeSection
+                        passcodeThemeSection.winterRow()
                     }
 
                     if selectedExploit?.supports(.wallpapers, sandboxReady: mgr.sbxready) == true || selectedExploit == .darkSword {
-                        wallpaperSection
+                        wallpaperSection.winterRow()
                     }
 
                     if selectedExploit?.supports(.lockscreenFootnote, sandboxReady: mgr.sbxready) == true {
-                        lockscreenFootnoteSection
+                        lockscreenFootnoteSection.winterRow()
                     }
 
                     if selectedExploit?.supports(.fonts, sandboxReady: mgr.sbxready) == true {
-                        fontSection
+                        fontSection.winterRow()
                     }
 
-                    dataCenterSection
+                    dataCenterSection.winterRow()
 
-                    actionsSection
+                    actionsSection.winterRow()
 
-                    systemLogsSection
+                    systemLogsSection.winterRow()
                 }
                 .listStyle(.insetGrouped)
                 .environment(\.defaultMinListHeaderHeight, 10)
                 .scrollBackgroundHiddenCompat()
             }
+            .environment(\.colorScheme, .dark)
+            .tint(WinterGlass.gold)
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .onAppear {

@@ -3,9 +3,16 @@ import SwiftUI
 struct WallpaperExploreView: View {
     @ObservedObject private var gallery = WallpaperGalleryManager.shared
     @Environment(\.dismiss) private var dismiss
+    @State private var selectedSource: String?
     @State private var searchTerm = ""
     @State private var alertMessage: String?
     @State private var showAlert = false
+    private struct Downloaded: Identifiable {
+        let url: URL
+        var id: URL { url }
+    }
+    @State private var downloaded: Downloaded?
+    @State private var refreshID = UUID()
     @State private var showRepoMgr = false
 
     var onImport: ((URL) -> Void)? = nil
@@ -15,20 +22,61 @@ struct WallpaperExploreView: View {
     }
 
     private var displayed: [WallpaperGalleryItem] {
-        let items = gallery.wallpapers
+        let items = gallery.wallpapers.filter { selectedSource == nil || $0.sourceURL == selectedSource }
         let query = searchTerm.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !query.isEmpty else { return items }
         return items.filter {
             $0.name.lowercased().contains(query)
                 || ($0.description?.lowercased().contains(query) ?? false)
                 || ($0.authors?.lowercased().contains(query) ?? false)
-                || $0.category.lowercased().contains(query)
+                || sourceName($0.sourceURL).lowercased().contains(query)
+        }
+    }
+
+    private func sourceName(_ url: String) -> String {
+        if let repo = gallery.repos.first(where: { $0.url == url }) {
+            if let name = repo.data?.name, !name.isEmpty { return name }
+            if !repo.category.isEmpty { return repo.category }
+        }
+        return URL(string: url)?.deletingPathExtension().lastPathComponent ?? url
+    }
+
+    private func tab(_ title: String, icon: String, source: String?, count: Int) -> some View {
+        let active = source == selectedSource
+        return Button {
+            selectedSource = source
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: icon)
+                Text(title)
+                Text(String(count)).monospacedDigit().opacity(0.8)
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundColor(active ? Color.black : Color.white)
+            .padding(.horizontal, 15).padding(.vertical, 11)
+            .background(active ? WinterGlass.gold : Color.white.opacity(0.09), in: Capsule())
+            .overlay(Capsule().stroke(Color.white.opacity(0.2)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+
+    private var sources: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                tab(L("Все"), icon: "square.grid.2x2.fill", source: nil, count: gallery.wallpapers.count)
+                ForEach(gallery.repos) { repo in
+                    tab(sourceName(repo.url), icon: repo.error == nil ? "photo.stack" : "exclamationmark.triangle",
+                        source: repo.url, count: repo.data?.items.count ?? 0)
+                }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 8)
         }
     }
 
     var body: some View {
         ZStack {
-            CatalogBackground()
+            AdaptivePalette(isDark: true).newYearBackground.ignoresSafeArea()
 
             if gallery.wallpapers.isEmpty {
                 if gallery.isLoading {
@@ -37,15 +85,22 @@ struct WallpaperExploreView: View {
                     CatalogEmptyView(
                         systemImage: "photo.on.rectangle.angled",
                         message: gallery.loadError ?? L("Ничего не найдено"),
-                        buttonTitle: "Обновить"
+                        buttonTitle: "Восстановить каталоги"
                     ) {
-                        Task { await gallery.loadWallpapers(forceRefresh: true) }
+                        Task { await gallery.restoreCatalogs() }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
+                VStack(spacing: 0) {
+                    sources
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                        Text(L("Нажмите для сохранения, удерживайте для импорта"))
+                            .font(.footnote).foregroundColor(WinterGlass.gold)
+                        if let error = gallery.loadError {
+                            Text(error).font(.caption).foregroundColor(.orange)
+                        }
                         if gallery.isLoading {
                             ProgressView()
                                 .frame(maxWidth: .infinity)
@@ -55,19 +110,32 @@ struct WallpaperExploreView: View {
                             CatalogEmptyView(systemImage: "magnifyingglass", message: L("Ничего не найдено"))
                                 .padding(.top, 32)
                         } else {
-                            wallpaperGrid
+                            wallpaperGrid(displayed).id(refreshID)
                         }
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical)
+                    }
+                    .id(selectedSource)
                 }
             }
         }
+        .environment(\.colorScheme, .dark)
+        .onChange(of: gallery.repos.map(\.url)) { urls in
+            if let selectedSource, !urls.contains(selectedSource) { self.selectedSource = nil }
+        }
+        .sheet(item: $downloaded) { item in TendiesShareSheet(url: item.url) }
         .navigationTitle(L("Каталог обоев"))
         .navigationBarTitleDisplayMode(.inline)
         .searchableCompat(text: $searchTerm, prompt: L("Поиск обоев или автора"))
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
+            ToolbarItemGroup(placement: .navigationBarTrailing) {
+                Button {
+                    refreshID = UUID()
+                    Task { await gallery.loadWallpapers(forceRefresh: true) }
+                } label: { Image(systemName: "arrow.clockwise") }
+                .disabled(gallery.isLoading)
+                .accessibilityLabel(L("Обновить"))
                 Button { showRepoMgr = true } label: {
                     Image(systemName: "shippingbox")
                 }
@@ -82,35 +150,46 @@ struct WallpaperExploreView: View {
         }
     }
 
-    private var wallpaperGrid: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 108), spacing: 12)], spacing: 16) {
-            ForEach(Array(displayed.enumerated()), id: \.element.id) { index, wallpaper in
+    private func wallpaperGrid(_ items: [WallpaperGalleryItem]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 12)], spacing: 16) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, wallpaper in
                 WallpaperGalleryCard(
                     wallpaper: wallpaper,
+                    source: sourceName(wallpaper.sourceURL),
                     previewURL: gallery.previewURL(for: wallpaper),
                     isDownloading: gallery.isDownloading(wallpaper),
                     isPaused: !gallery.downloading.isEmpty
                 ) {
-                    importWallpaper(wallpaper)
+                    importWallpaper(wallpaper, saveOnly: true)
                 }
-                .onAppear { prefetchPreviews(after: index) }
+                .onAppear { prefetchPreviews(after: index, in: items) }
+                .disabled(!gallery.downloading.isEmpty)
+                .contextMenu {
+                    Button { importWallpaper(wallpaper) } label: {
+                        Label(L("Импорт .tendies"), systemImage: "square.and.arrow.down")
+                    }
+                }
             }
         }
     }
 
-    private func prefetchPreviews(after index: Int) {
+    private func prefetchPreviews(after index: Int, in items: [WallpaperGalleryItem]) {
         let start = index + 1
-        let end = min(displayed.count, start + 9)
+        let end = min(items.count, start + 9)
         guard start < end else { return }
-        let urls = (start..<end).compactMap { gallery.previewURL(for: displayed[$0]) }
+        let urls = (start..<end).compactMap { gallery.previewURL(for: items[$0]) }
         CatalogThumbnailPrefetch.prefetch(urls)
     }
 
-    private func importWallpaper(_ wallpaper: WallpaperGalleryItem) {
+    private func importWallpaper(_ wallpaper: WallpaperGalleryItem, saveOnly: Bool = false) {
         Task {
             do {
                 let url = try await gallery.download(wallpaper)
-                onImport?(url)
+                guard !saveOnly, let onImport else {
+                    downloaded = Downloaded(url: url)
+                    return
+                }
+                onImport(url)
                 dismiss()
             } catch {
                 alertMessage = error.localizedDescription
@@ -122,6 +201,7 @@ struct WallpaperExploreView: View {
 
 private struct WallpaperGalleryCard: View {
     let wallpaper: WallpaperGalleryItem
+    let source: String
     let previewURL: URL?
     let isDownloading: Bool
     let isPaused: Bool
@@ -130,41 +210,53 @@ private struct WallpaperGalleryCard: View {
     var body: some View {
         Button(action: onDownload) {
             VStack(spacing: 6) {
-                preview
+                preview.overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "square.and.arrow.down")
+                        .font(.subheadline.bold()).foregroundColor(WinterGlass.gold)
+                        .padding(9).background(.ultraThinMaterial, in: Circle()).padding(6)
+                }
+                Label(source, systemImage: "square.stack.3d.up.fill")
+                    .font(.caption2.weight(.semibold)).foregroundColor(WinterGlass.gold).lineLimit(1)
                 Text(wallpaper.name)
                     .font(.caption.bold())
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
-                    .frame(height: 32, alignment: .top)
+                    .frame(minHeight: 32, alignment: .top)
+                if let author = wallpaper.authors, !author.isEmpty {
+                    Text(author).font(.caption2).foregroundColor(.secondary).lineLimit(1)
+                }
             }
         }
         .buttonStyle(.plain)
         .disabled(isDownloading)
-        .accessibilityLabel(wallpaper.name)
+        .accessibilityLabel(Text([wallpaper.name, source, wallpaper.authors ?? ""].joined(separator: ", ")))
+        .accessibilityHint(L("Сохранить в Файлы"))
     }
 
     private var preview: some View {
         ZStack {
-            Color(.secondarySystemGroupedBackground)
+            WinterGlass(radius: 18)
 
-            placeholderIcon
             CatalogThumbnailImage(url: previewURL, isPaused: isPaused)
 
+            if let award = wallpaper.contest, !award.isEmpty {
+                VStack {
+                    Text(award).font(.caption2.bold()).lineLimit(1).padding(6)
+                        .background(.ultraThinMaterial, in: Capsule()).padding(6)
+                    Spacer()
+                }
+            }
             if isDownloading {
                 Color.black.opacity(0.35)
                 ProgressView().tintCompat(.white)
             }
         }
         .aspectRatio(390.0 / 844.0, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
-    private var placeholderIcon: some View {
-        Image(systemName: "photo")
-            .font(.title2)
-            .foregroundStyle(.tertiary)
-    }
+
 }
 
 struct WallpaperRepoView: View {

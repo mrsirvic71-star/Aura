@@ -1,6 +1,83 @@
 {
   "sourceLanguage": "ru",
   "strings": {
+      "❄ Снег на обоях": {
+        "extractionState": "manual",
+        "localizations": {
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "❄ Snow on wallpaper"
+            }
+          }
+        }
+      },
+      "С Рождеством и Новым годом ✨": {
+        "extractionState": "manual",
+        "localizations": {
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Merry Christmas and Happy New Year ✨"
+            }
+          }
+        }
+      },
+      "❄ Новогодний снег": {
+        "extractionState": "manual",
+        "localizations": {
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "❄ Holiday snow"
+            }
+          }
+        }
+      },
+      "Восстановить каталоги": {
+        "extractionState": "manual",
+        "localizations": {
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Restore catalogs"
+            }
+          }
+        }
+      },
+      "Сохранить в Файлы": {
+        "extractionState": "manual",
+        "localizations": {
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Save to Files"
+            }
+          }
+        }
+      },
+      "Нажмите для сохранения, удерживайте для импорта": {
+        "extractionState": "manual",
+        "localizations": {
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Tap to save or press and hold to import"
+            }
+          }
+        }
+      },
+      "Превью недоступно": {
+        "extractionState": "manual",
+        "localizations": {
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Preview unavailable"
+            }
+          }
+        }
+      },
     "": {
       "localizations": {
         "en": {

@@ -5,6 +5,8 @@ import UniformTypeIdentifiers
 
 struct TendiesPreview: View {
     let image: UIImage?
+    let snowEnabled: Bool
+    let exportSize: CGSize
     let layer: TendiesLayer
     let background: TendiesRGBColor
     let screen: TendiesScreen
@@ -29,6 +31,15 @@ struct TendiesPreview: View {
                     placeholder
                 }
                 if image != nil {
+                    if snowEnabled {
+                        Canvas { graphics, bounds in
+                            graphics.withCGContext { cg in
+                                cg.scaleBy(x: bounds.width / exportSize.width, y: bounds.height / exportSize.height)
+                                TendiesExporter.drawSnow(in: cg, size: exportSize)
+                            }
+                        }
+                        .allowsHitTesting(false)
+                    }
                     if screen == .lock { lockOverlay } else { homeOverlay }
                 }
             }
@@ -36,7 +47,7 @@ struct TendiesPreview: View {
             .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+                    .strokeBorder(WinterGlass.gold.opacity(0.55), lineWidth: 1)
             )
             .overlay(
                 // Жидкое стекло: мягкий блик по верхней кромке.

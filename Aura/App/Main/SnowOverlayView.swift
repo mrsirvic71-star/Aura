@@ -4,9 +4,10 @@ import SwiftUI
 /// Не перехватывает касания, честно уважает «Уменьшение движения».
 struct SnowOverlayView: View {
     @AppStorage("snowEnabled") private var snowEnabled: Bool = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var animate = false
 
-    private let flakes: [Flake] = (0..<26).map { _ in
+    @State private var flakes: [Flake] = (0..<26).map { _ in
         Flake(
             x: Double.random(in: 0...1),
             delay: Double.random(in: 0...6),
@@ -18,7 +19,7 @@ struct SnowOverlayView: View {
 
     var body: some View {
         GeometryReader { geo in
-            if snowEnabled {
+            if snowEnabled && !reduceMotion {
                 ZStack {
                     ForEach(flakes.indices, id: \.self) { i in
                         let f = flakes[i]
@@ -40,6 +41,7 @@ struct SnowOverlayView: View {
                 }
                 .allowsHitTesting(false)
                 .onAppear { animate = true }
+                .onDisappear { animate = false }
             }
         }
     }

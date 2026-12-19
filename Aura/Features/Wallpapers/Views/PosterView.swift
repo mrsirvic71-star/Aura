@@ -135,40 +135,21 @@ struct PosterView: View {
             }
 
             Section(header: Text("Управление обоями")) {
-                ZStack(alignment: .leading) {
-                    NavigationLink(destination: WallpaperExploreView { url in
-                        importTendies(url)
-                    }) { EmptyView() }
-                    .opacity(0)
+                NavigationLink(destination: WallpaperExploreView { url in
+                    importTendies(url)
+                }) {
+                    badgeRowLabel("Каталог обоев", icon: "square.grid.2x2.fill", tint: .mint)
+                }
+                .winterRow()
 
-                    HStack(spacing: 12) {
-                        badgeRowLabel("Каталог обоев", icon: "square.grid.2x2.fill", tint: .blue)
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.tertiary)
-                    }
+                NavigationLink(destination: TendiesEditorView(
+                    canInstall: canRunPosterActions,
+                    onInstall: { url in importTendies(url) }
+                )) {
+                    badgeRowLabel(L("Создать обои"), icon: "photo.badge.plus", tint: WinterGlass.gold)
                 }
                 .disabled(posterMgr.isInstalling || isOptimizingTendies)
-                .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
-
-                ZStack(alignment: .leading) {
-                    NavigationLink(destination: TendiesEditorView(
-                        canInstall: canRunPosterActions,
-                        onInstall: { url in importTendies(url) }
-                    )) { EmptyView() }
-                    .opacity(0)
-
-                    HStack(spacing: 12) {
-                        badgeRowLabel(L("Создать обои"), icon: "photo.badge.plus", tint: .purple)
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.tertiary)
-                    }
-                }
-                .disabled(posterMgr.isInstalling || isOptimizingTendies)
-                .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
+                .winterRow()
 
                 Button {
                     clearState()
@@ -250,6 +231,7 @@ struct PosterView: View {
             }
         }
         .applyiOS16ListHeaderProminence()
+        .winterSurface()
         .navigationTitle("Обои и постеры")
         .navigationBarTitleDisplayMode(.inline)
         .compatibleOnChange(of: scenePhase) { _, newPhase in

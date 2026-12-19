@@ -50,13 +50,14 @@ struct LogsView: View {
                 List {
                     Section {
                         ForEach(filteredEntries) { entry in
-                            logRow(entry)
+                            logRow(entry).winterRow()
                         }
                     }
                 }
                 .listStyle(.insetGrouped)
             }
         }
+        .winterSurface()
         .navigationTitle(L("Системный журнал"))
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
@@ -161,48 +162,51 @@ struct LogsView: View {
                 .padding(.horizontal, 36)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.systemGroupedBackground))
+        .background(WinterGlass())
     }
 
 
 
     private func logRow(_ entry: LogEntry) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: entry.level.iconName)
-                .font(.system(size: 17))
-                .foregroundStyle(entry.level.tint)
-                .frame(width: 22)
-                .padding(.top, 2)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(entry.message)
-                    .font(.system(.body, design: .default))
-                    .foregroundStyle(.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                HStack(spacing: 6) {
-                    Label(entry.category.label, systemImage: entry.category.iconName)
-                        .labelStyle(.titleOnly)
-                    Text("·")
-                    Text(entry.timestamp.formatted(date: .omitted, time: .standard))
-                    if entry.repeatCount > 1 {
-                        Text("·")
-                        Text("×\(entry.repeatCount)")
-                            .fontWeight(.semibold)
-                    }
+        let color = entry.level.tint
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Label(entry.level.label, systemImage: entry.level.iconName)
+                    .font(.caption.bold())
+                    .foregroundColor(color)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(color.opacity(0.15), in: Capsule())
+                Spacer(minLength: 0)
+                Text(entry.timestamp.formatted(date: .omitted, time: .standard))
+                    .font(.caption.monospacedDigit())
+                    .foregroundColor(.secondary)
+            }
+            Text(entry.message)
+                .font(.system(.subheadline, design: .monospaced))
+                .foregroundColor(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Label(entry.category.label, systemImage: entry.category.iconName)
+                    .foregroundColor(.secondary)
+                if entry.repeatCount > 1 {
+                    Text("×\(entry.repeatCount)").bold().foregroundColor(color)
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+                if copiedEntryID == entry.id {
+                    Image(systemName: "checkmark.circle.fill").foregroundColor(.green)
+                }
             }
-
-            if copiedEntryID == entry.id {
-                Spacer()
-                Image(systemName: "checkmark")
-                    .foregroundStyle(.green)
-                    .transition(.scale.combined(with: .opacity))
-            }
+            .font(.caption)
         }
-        .padding(.vertical, 4)
+        .padding(.leading, 14)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .leading) {
+            Capsule().fill(color).frame(width: 4).padding(.vertical, 10)
+        }
+        .background(LinearGradient(colors: [color.opacity(0.09), .clear],
+                                   startPoint: .leading, endPoint: .trailing))
         .contentShape(Rectangle())
         .onTapGesture {
             copyToClipboard(entry.message, entryID: entry.id)

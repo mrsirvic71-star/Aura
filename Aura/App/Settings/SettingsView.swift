@@ -47,13 +47,14 @@ struct SettingsView: View {
     var body: some View {
         NavigationView {
             List {
-                aboutSection
-                exploitMethodSection
-                kernelcacheSection
-                applicationPreferencesSection
-                fileManagerPreferencesSection
-                remoteCallSection
+                aboutSection.winterRow()
+                exploitMethodSection.winterRow()
+                kernelcacheSection.winterRow()
+                applicationPreferencesSection.winterRow()
+                fileManagerPreferencesSection.winterRow()
+                remoteCallSection.winterRow()
             }
+            .winterSurface()
             .navigationTitle("Настройки")
             .fileImporter(
                 isPresented: $showkcacheimport,
@@ -69,6 +70,7 @@ struct SettingsView: View {
     private var aboutSection: some View {
         Section {
             AppInfoCell()
+            AuthorBannerView()
         } header: {
             HeaderLabel(text: "О программе", icon: "info.circle")
         }
@@ -180,7 +182,7 @@ struct SettingsView: View {
         Section {
             Toggle("Работа в фоне (Keep Alive)", isOn: $keepAlive)
             Toggle("Компактный вывод журнала (без разделителей)", isOn: $loggerNoBS)
-            Toggle("❄ Новогодний снег", isOn: $snowEnabled)
+            Toggle(L("❄ Новогодний снег"), isOn: $snowEnabled)
 
             Picker("Отображение журнала", selection: $selectedlogdisplaymode) {
                 ForEach(logsdisplaymode.allCases, id: \.self) { mode in

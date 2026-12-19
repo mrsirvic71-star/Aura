@@ -20,7 +20,7 @@ struct CatalogThumbnailImage: View {
     var body: some View {
         Group {
             if let animation = model.animation, animation.isAnimated, !isPaused {
-                TimelineView(.animation) { context in
+                TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
                     if let frame = animation.frame(at: context.date.timeIntervalSince(model.animationStart)) {
                         Image(uiImage: frame)
                             .resizable()
@@ -34,7 +34,13 @@ struct CatalogThumbnailImage: View {
                     .interpolation(.high)
                     .scaledToFit()
             } else {
-                Color.clear
+                if model.failed || url == nil {
+                    Image(systemName: "photo.on.rectangle.angled")
+                        .font(.title).foregroundColor(.mint)
+                        .accessibilityLabel(L("Превью недоступно"))
+                } else {
+                    ProgressView().tint(.white)
+                }
             }
         }
         .onAppear { model.load(url, paused: isPaused) }
@@ -45,6 +51,7 @@ struct CatalogThumbnailImage: View {
 }
 
 private final class CatalogThumbnailModel: ObservableObject {
+    @Published private(set) var failed = false
     @Published private(set) var image: UIImage?
     @Published private(set) var animation: CatalogGIFAnimation?
     @Published private(set) var animationStart = Date.distantPast
@@ -54,6 +61,7 @@ private final class CatalogThumbnailModel: ObservableObject {
 
     func load(_ newURL: URL?, paused: Bool) {
         guard url != newURL || isPaused != paused else { return }
+        failed = false
         let preserveImage = url == newURL
         task?.cancel()
         url = newURL
@@ -75,10 +83,13 @@ private final class CatalogThumbnailModel: ObservableObject {
             await MainActor.run { [weak self] in
                 guard let self, self.url == newURL else { return }
                 self.image = loadedImage
+                self.failed = loadedImage == nil
             }
 
             await Task.yield()
             guard !paused, newURL.pathExtension.lowercased() == "gif", !Task.isCancelled else { return }
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard !Task.isCancelled else { return }
             let downloaded = await CatalogAnimatedThumbnailStore.shared.animation(for: newURL)
             guard let downloaded, !Task.isCancelled else { return }
             await MainActor.run { [weak self] in
@@ -145,7 +156,14 @@ private actor CatalogThumbnailStore {
             let (temporaryURL, response) = try await URLSession.shared.download(for: request)
             guard let response = response as? HTTPURLResponse,
                   (200..<300).contains(response.statusCode) else { return nil }
-            return disk.downloadAndStoreThumbnail(from: temporaryURL, sourceURL: url)
+            let image = disk.downloadAndStoreThumbnail(from: temporaryURL, sourceURL: url)
+            if image != nil, url.pathExtension.lowercased() == "gif",
+               let info = try? temporaryURL.resourceValues(forKeys: [.fileSizeKey]),
+               let bytes = info.fileSize, bytes <= 4 * 1024 * 1024,
+               let data = try? Data(contentsOf: temporaryURL) {
+                await CatalogAnimatedThumbnailStore.shared.remember(data, for: url)
+            }
+            return image
         } catch {
             return nil
         }
@@ -297,8 +315,14 @@ private actor CatalogAnimatedThumbnailStore {
     static let shared = CatalogAnimatedThumbnailStore()
 
     private let memory = NSCache<NSURL, CatalogGIFAnimation>()
+    private let originals = NSCache<NSURL, NSData>()
+
+    func remember(_ data: Data, for url: URL) {
+        originals.setObject(data as NSData, forKey: url as NSURL, cost: data.count)
+    }
 
     private init() {
+        originals.totalCostLimit = 16 * 1024 * 1024
         memory.countLimit = 24
         memory.totalCostLimit = 32 * 1024 * 1024
     }
@@ -317,6 +341,8 @@ private actor CatalogAnimatedThumbnailStore {
         let animation: CatalogGIFAnimation?
         if Task.isCancelled {
             animation = nil
+        } else if let bytes = originals.object(forKey: key) {
+            animation = await CatalogGIFDecoder.decode(at: url, data: bytes as Data)
         } else {
             animation = await Self.downloadAndDecode(url)
         }
@@ -441,8 +467,11 @@ private final class CatalogGIFAnimation: NSObject {
 private enum CatalogGIFDecoder {
     private static let maximumPixelSize = 260
 
-    static func decode(at url: URL) async -> CatalogGIFAnimation? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+    static func decode(at url: URL, data: Data? = nil) async -> CatalogGIFAnimation? {
+        let input: CGImageSource?
+        if let data { input = CGImageSourceCreateWithData(data as CFData, nil) }
+        else { input = CGImageSourceCreateWithURL(url as CFURL, nil) }
+        guard let source = input else { return nil }
         let count = CGImageSourceGetCount(source)
         guard count > 0 else { return nil }
 

@@ -187,6 +187,7 @@ enum TendiesExporter {
         format.opaque = true
         format.preferredRange = .standard
         let renderer = UIGraphicsImageRenderer(size: target, format: format)
+        let needsFilters = layer.brightness != 0 || layer.blur > 0
         let rendered = renderer.image { context in
             let rect = CGRect(origin: .zero, size: target)
             background.uiColor.setFill()
@@ -207,9 +208,9 @@ enum TendiesExporter {
             cg.rotate(by: -layer.rotation * .pi / 180)
             image.draw(in: CGRect(x: -drawSize.width / 2, y: -drawSize.height / 2, width: drawSize.width, height: drawSize.height))
             cg.restoreGState()
-            if snow { drawSnow(in: cg, size: target) }
+            if snow && !needsFilters { drawSnow(in: cg, size: target) }
         }
-        guard layer.brightness != 0 || layer.blur > 0 else { return rendered }
+        guard needsFilters else { return rendered }
         guard var ci = CIImage(image: rendered) else { throw TendiesEditorError.exportFailed }
         let extent = CGRect(origin: .zero, size: target)
         if layer.brightness != 0 {
@@ -228,11 +229,16 @@ enum TendiesExporter {
         }
         let context = CIContext(options: [.cacheIntermediates: false])
         guard let cg = context.createCGImage(ci, from: extent) else { throw TendiesEditorError.exportFailed }
-        return UIImage(cgImage: cg, scale: 1, orientation: .up)
+        let filtered = UIImage(cgImage: cg, scale: 1, orientation: .up)
+        guard snow else { return filtered }
+        return renderer.image { output in
+            filtered.draw(in: extent)
+            drawSnow(in: output.cgContext, size: target)
+        }
     }
 
     /// Новогодний снег: детерминированные хлопья разного размера и прозрачности.
-    private static func drawSnow(in cg: CGContext, size: CGSize) {
+    nonisolated static func drawSnow(in cg: CGContext, size: CGSize) {
         cg.saveGState()
         let count = 140
         for i in 0..<count {

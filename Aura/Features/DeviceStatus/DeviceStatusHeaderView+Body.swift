@@ -5,7 +5,7 @@ import SwiftUI
 extension DeviceStatusHeaderView {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 16) {
+            HStack(spacing: 12) {
                 ZStack(alignment: .leading) {
                     if let asset = resolvedDeviceAsset,
                        let baseAsset = mappedAssetKey(for: asset),
@@ -17,7 +17,7 @@ extension DeviceStatusHeaderView {
                         let screenWidth = targetWidth * 0.72
                         let screenHeight = targetHeight - 4
                         let screenOffsetX = targetWidth * 0.28
-                        let notchOffsetX = screenOffsetX + (screenWidth * 0.30) - 10
+                        let notchOffsetX = screenOffsetX
 
                         Group {
                             if let wallpaperName = wallpaperAssetName,
@@ -26,7 +26,9 @@ extension DeviceStatusHeaderView {
                                     .resizable()
                                     .scaledToFill()
                             } else {
-                                Color(.systemBackground)
+                                LinearGradient(colors: [.mint, .indigo, .black],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                                    .overlay(Image(systemName: "snowflake").foregroundColor(.white))
                             }
                         }
                         .frame(width: screenWidth, height: screenHeight)
@@ -61,21 +63,29 @@ extension DeviceStatusHeaderView {
                             .shadow(color: Color.black.opacity(0.4), radius: 1.5, x: 2, y: 2)
                     } else {
                         ZStack {
-                            RoundedRectangle(cornerRadius: 12)
-                                .fill(Color.secondary.opacity(0.15))
+                            WinterGlass(radius: 16)
                             if isDetecting {
                                 ProgressView()
                                     .progressViewStyle(CircularProgressViewStyle())
                             } else {
                                 Image(systemName: "iphone")
-                                    .font(.system(size: 34, weight: .light))
-                                    .foregroundColor(.secondary)
+                                    .font(.system(size: 44, weight: .light))
+                                    .foregroundColor(WinterGlass.gold)
                             }
                         }
                         .frame(width: 65, height: 110)
                     }
                 }
-                .frame(width: 105, height: 120)
+                 .frame(width: 106, height: 138)
+                .background(
+                    RadialGradient(colors: [.mint.opacity(0.36), .clear],
+                                   center: .center, startRadius: 2, endRadius: 72)
+                )
+                .overlay(alignment: .topTrailing) {
+                    Image(systemName: "sparkles").foregroundColor(WinterGlass.gold)
+                        .font(.caption).padding(5)
+                }
+                .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 6) {
                     if isDetecting {
@@ -84,20 +94,23 @@ extension DeviceStatusHeaderView {
                             .foregroundColor(.secondary)
                     } else {
                         Text(currentDisplayName())
-                            .font(.system(size: 17, weight: .bold, design: .rounded))
-                            .foregroundColor(.primary)
-                            .lineLimit(1)
+                            .font(.system(.title3, design: .rounded).bold())
+                            .foregroundColor(.white)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
 
-                    Text(iosVersionString)
-                        .font(.system(size: 14, weight: .medium, design: .rounded))
-                        .foregroundColor(.secondary)
+                    Label(iosVersionString, systemImage: "applelogo")
+                        .font(.caption.bold())
+                        .foregroundColor(WinterGlass.gold)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(WinterGlass.gold.opacity(0.12), in: Capsule())
 
                     if !isDetecting, let color = detectedColorName, !color.isEmpty {
                         Text(L("Цвет: %@", color))
                             .font(.system(size: 12, weight: .medium, design: .rounded))
                             .foregroundColor(.secondary)
-                            .lineLimit(1)
+                            .fixedSize(horizontal: false, vertical: true)
                     } else if !isDetecting && resolvedDeviceAsset == nil {
                         Text(L("Цвет не определён"))
                             .font(.caption)
@@ -120,50 +133,51 @@ extension DeviceStatusHeaderView {
                     )
                 }
 
-                Spacer()
+                Spacer(minLength: 0)
             }
 
-            Divider()
-                .padding(.vertical, 2)
 
             Button {
                 showDevicePickerSheet = true
             } label: {
                 HStack {
-                    Text(L("Сменить цвет и модель"))
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(.primary)
+                    Label(L("Сменить цвет и модель"), systemImage: "paintpalette.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(WinterGlass.gold)
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(.secondary)
                 }
-                .contentShape(Rectangle())
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+                .background(.ultraThinMaterial, in: Capsule())
+                .contentShape(Capsule())
             }
             .buttonStyle(FluidPressButtonStyle())
 
-            Divider()
-                .padding(.vertical, 2)
 
             Button {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 showLanguagePickerSheet = true
             } label: {
                 HStack {
-                    Text(L("Сменить язык"))
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(.primary)
+                    Label(L("Сменить язык"), systemImage: "globe")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(WinterGlass.gold)
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(.secondary)
                 }
-                .contentShape(Rectangle())
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+                .background(.ultraThinMaterial, in: Capsule())
+                .contentShape(Capsule())
             }
             .buttonStyle(FluidPressButtonStyle())
         }
         .padding(.vertical, 10)
-        .listRowBackground(cardBackgroundShape)
         .hideRowSeparatorCompat()
         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
         .onAppear {

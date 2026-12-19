@@ -124,6 +124,15 @@ final class WallpaperGalleryManager: ObservableObject {
         return true
     }
 
+    func restoreCatalogs() async {
+        guard !isLoading else { return }
+        for source in defaultWallpaperRepos where !sources.contains(where: { $0.url == source.url }) {
+            sources.append(source)
+        }
+        saveWallpaperRepoSources(sources)
+        await refreshRepositories(forceRefresh: true)
+    }
+
     func removeRepo(_ url: String) {
         sources.removeAll { $0.url == url }
         repos.removeAll { $0.url == url }
@@ -138,11 +147,16 @@ final class WallpaperGalleryManager: ObservableObject {
         downloading.insert(wallpaper.id)
         defer { downloading.remove(wallpaper.id) }
 
-        let (temporaryURL, response) = try await URLSession.shared.download(from: fileURL)
+        var request = URLRequest(url: fileURL)
+        request.timeoutInterval = 60
+        let (temporaryURL, response) = try await URLSession.shared.download(for: request)
         try Self.validate(response)
 
-        let values = try temporaryURL.resourceValues(forKeys: [.fileSizeKey])
-        guard (values.fileSize ?? 0) > 0 else { throw URLError(.cannotOpenFile) }
+        let handle = try FileHandle(forReadingFrom: temporaryURL)
+        defer { try? handle.close() }
+        guard try handle.read(upToCount: 4) == Data([0x50, 0x4b, 3, 4]) else {
+            throw URLError(.cannotDecodeContentData)
+        }
 
         let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("WallpaperCatalog", isDirectory: true)
@@ -215,7 +229,8 @@ final class WallpaperGalleryManager: ObservableObject {
 
         let (data, response) = try await URLSession.shared.data(for: request)
         try Self.validate(response)
-        var baseURL = url.deletingLastPathComponent()
+        let manifestURL = response.url ?? url
+        var baseURL = manifestURL.deletingLastPathComponent().appendingPathComponent("", isDirectory: true)
 
         struct RepoJSON: Decodable {
             let repo_name: String?
@@ -241,8 +256,8 @@ final class WallpaperGalleryManager: ObservableObject {
             icon = decoded.repo_icon
             items = decoded.wallpapers
             if let manifestBase = decoded.base_url,
-               let resolvedBase = URL(string: manifestBase, relativeTo: url)?.absoluteURL {
-                baseURL = resolvedBase
+               let resolvedBase = URL(string: manifestBase, relativeTo: manifestURL)?.absoluteURL {
+                baseURL = resolvedBase.appendingPathComponent("", isDirectory: true)
             }
         }
 
@@ -267,11 +282,14 @@ final class WallpaperGalleryManager: ObservableObject {
     }
 
     private func resolvedURL(_ path: String, baseURL: URL?) -> URL? {
-        if let absoluteURL = URL(string: path), let scheme = absoluteURL.scheme?.lowercased() {
-            guard scheme == "http" || scheme == "https" else { return nil }
-            return absoluteURL
-        }
-        return baseURL?.appendingPathComponent(path)
+        let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let escaped = trimmed.replacingOccurrences(of: " ", with: "%20")
+        let candidate = URL(string: escaped, relativeTo: baseURL)?.absoluteURL
+            ?? baseURL?.appendingPathComponent(trimmed)
+        guard let result = candidate, let scheme = result.scheme?.lowercased(),
+              ["http", "https"].contains(scheme), result.host != nil else { return nil }
+        return result
     }
 
     private static func validate(_ response: URLResponse) throws {
@@ -302,7 +320,8 @@ private func loadWallpaperRepoSources() -> [WallpaperRepoSource] {
             }
             defaults.set(true, forKey: wallpaperCaPlaygroundMigrationKey)
         }
-        return sources
+        var seen = Set<String>()
+        return sources.filter { seen.insert($0.url).inserted }
     }
     defaults.set(true, forKey: wallpaperCaPlaygroundMigrationKey)
     return defaultWallpaperRepos

@@ -595,10 +595,10 @@ struct PasscodeView: View {
 
 
         Form {
-                sourcesSection
-                circlesManagementSection
-                layersManagementSection
-                interactivePreviewSection
+                sourcesSection.winterRow()
+                circlesManagementSection.winterRow()
+                layersManagementSection.winterRow()
+                interactivePreviewSection.winterRow()
                 if statusBarVisible {
                     Section {
                         RunningProgressBar(
@@ -613,10 +613,11 @@ struct PasscodeView: View {
                         .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
                     }.transition(.opacity.combined(with: .scale(scale: 0.98)))
                 }
-                actionsSection
+                actionsSection.winterRow()
             }
             .applyiOS16ScrollDisabled(calibration.isInteracting || pressedCircleKeyID != nil || isElasticButtonInteracting)
             .applyiOS16ScrollDismissesKeyboard()
+            .winterSurface()
             .navigationTitle(L("Кастомизация пароля")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
