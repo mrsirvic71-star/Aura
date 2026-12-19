@@ -470,8 +470,8 @@ extension PosterManager {
     }
 
     /// Публичный доступ дляписков/записи системных plist (смена оператора и т.п.).
-    nonisolated static func carrierWrite(path: String, body: (String) throws -> Void) throws {
-        try withWorseQueryAccess(path: path, createDir: false, body: body)
+    nonisolated static func carrierWrite(path: String, body: @escaping (String) throws -> Void) throws {
+        try withWorseQueryAccess(path: path, createDir: false) { try body(path) }
     }
 
     nonisolated static func withWorseQueryAccess<T>(path: String, createDir: Bool = false, body: () throws -> T) throws -> T {
