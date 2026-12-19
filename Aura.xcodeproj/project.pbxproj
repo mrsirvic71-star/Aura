@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		AF0E330E306EED89005F6EDD /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = AF0E330D306EED89005F6EDD /* ZIPFoundation */; };
+		BB0000000000000000000003 /* GLTFSceneKit in Frameworks */ = {isa = PBXBuildFile; productRef = BB0000000000000000000002 /* GLTFSceneKit */; };
 		AF63A71C3075521900C6568E /* AirliftFFI.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = AF63A71A3075520F00C6568E /* AirliftFFI.xcframework */; };
 		AF63A71D3075521900C6568E /* AirliftFFI.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = AF63A71A3075520F00C6568E /* AirliftFFI.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		AFF0538D308933F60087D225 /* libgrabkernel2.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = AFF0538C308933F60087D225 /* libgrabkernel2.dylib */; };
@@ -85,6 +86,7 @@
 				AFF05B2F30893A140087D225 /* libxpf.dylib in Frameworks */,
 				AFF0538D308933F60087D225 /* libgrabkernel2.dylib in Frameworks */,
 				AF0E330E306EED89005F6EDD /* ZIPFoundation in Frameworks */,
+				BB0000000000000000000003 /* GLTFSceneKit in Frameworks */,
 				AF63A71C3075521900C6568E /* AirliftFFI.xcframework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -272,6 +274,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				AF0E330C306EED89005F6EDD /* XCRemoteSwiftPackageReference "ZIPFoundation" */,
+				BB0000000000000000000001 /* XCRemoteSwiftPackageReference "GLTFSceneKit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = CC1C8B3A2F71DF9C00206982 /* Products */;
@@ -658,11 +661,24 @@
 		};
 /* End XCRemoteSwiftPackageReference section */
 
+BB0000000000000000000001 /* XCRemoteSwiftPackageReference "GLTFSceneKit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/magicien/GLTFSceneKit";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.5.0;
+			};
+		};
 /* Begin XCSwiftPackageProductDependency section */
 		AF0E330D306EED89005F6EDD /* ZIPFoundation */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = AF0E330C306EED89005F6EDD /* XCRemoteSwiftPackageReference "ZIPFoundation" */;
 			productName = ZIPFoundation;
+		};
+BB0000000000000000000002 /* GLTFSceneKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BB0000000000000000000001 /* XCRemoteSwiftPackageReference "GLTFSceneKit" */;
+			productName = GLTFSceneKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

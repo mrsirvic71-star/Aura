@@ -1,6 +1,7 @@
 import SwiftUI
 import SceneKit
 import UIKit
+import GLTFSceneKit
 
 struct AuraPhoneStudio: View {
     let title: String
@@ -180,6 +181,16 @@ private struct PhoneScene: UIViewRepresentable {
         }
     }
 
+    private func realModelURL() -> URL? {
+        let key = asset.lowercased()
+        let name: String
+        if key.contains("17") && key.contains("max") { name = "iphone17promax" }
+        else if key.contains("17") { name = "iphone17pro" }
+        else if key.contains("15") { name = "iphone15pro" }
+        else { return nil }
+        return Bundle.main.url(forResource: name, withExtension: "glb", subdirectory: "PhoneModels")
+    }
+
     func makeUIView(context: Context) -> SCNView {
         let view = PhoneViewport(frame: .zero, options: nil)
         view.isUserInteractionEnabled = compact
@@ -188,8 +199,47 @@ private struct PhoneScene: UIViewRepresentable {
         view.isOpaque = false
         view.antialiasingMode = compact ? .multisampling2X : .multisampling4X
         view.rendersContinuously = false
-        let scene = SCNScene()
+        var scene = SCNScene()
+        var useReal = false
+        // Реальные GLB-модели (CC BY 4.0); фолбэк — процедурная модель ниже.
+        if let url = realModelURL(),
+           let source = try? GLTFSceneSource(url: url, options: nil),
+           let realScene = try? source.scene(),
+           realScene.rootNode.childNodes.count > 0 {
+            scene = realScene
+            useReal = true
+        }
         view.scene = scene
+        if useReal {
+            // Оборачиваем реальную модель в узел "handset" — жесты вращения ищут его.
+            let phone = SCNNode()
+            phone.name = "handset"
+            phone.eulerAngles = SCNVector3(Float(pitch), Float(yaw), 0)
+            for child in scene.rootNode.childNodes { child.removeFromParentNode(); phone.addChildNode(child) }
+            scene.rootNode.addChildNode(phone)
+            // Автоматически вписываем модель в кадр (у разных моделей разный масштаб).
+            let box = phone.boundingBox
+            let maxDim = max(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z)
+            if maxDim > 0 {
+                let target: Float = 3.6
+                let k = target / maxDim
+                phone.scale = SCNVector3(k, k, k)
+                phone.userData = ["baseScale": k]
+            }
+            // Камера и свет для реальной модели.
+            let camera = SCNNode()
+            camera.camera = SCNCamera()
+            camera.camera?.fieldOfView = 38
+            camera.camera?.zNear = 0.1
+            camera.position = SCNVector3(0, 0, 5.2)
+            scene.rootNode.addChildNode(camera)
+            view.pointOfView = camera
+            let ambient = SCNNode(); ambient.light = SCNLight(); ambient.light?.type = .ambient
+            ambient.light?.intensity = 650; scene.rootNode.addChildNode(ambient)
+            let key = SCNNode(); key.light = SCNLight(); key.light?.type = .directional
+            key.light?.intensity = 900; key.position = SCNVector3(2, 3, 4); scene.rootNode.addChildNode(key)
+            return view
+        }
         let phone = SCNNode()
         phone.name = "handset"
         phone.eulerAngles = SCNVector3(Float(pitch), Float(yaw), 0)
@@ -304,7 +354,8 @@ private struct PhoneScene: UIViewRepresentable {
         guard !compact else { return }
         guard let phone = view.scene?.rootNode.childNode(withName: "handset", recursively: false) else { return }
         phone.eulerAngles = SCNVector3(Float(pitch), Float(yaw), 0)
-        let factor = Float(zoom)
+        let base = (phone.userData?["baseScale"] as? NSNumber)?.floatValue ?? 1
+        let factor = Float(zoom) * base
         phone.scale = SCNVector3(factor, factor, factor)
         view.setNeedsDisplay()
     }
