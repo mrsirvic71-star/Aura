@@ -92,7 +92,8 @@ final class AuraManager: ObservableObject {
     @Published var showLogs: Bool = false
     
     var sbProc: RemoteCall?
-    var ytProc = RemoteCall(process: "youtube", useMigFilterBypass: false)
+    // Раньше здесь был ytProc = RemoteCall(process: "youtube") — мёртвый код,
+    // который при каждом запуске дёргал kernel R/W до готовности ядра и ронял приложение.
     
     static let shared = AuraManager()
     static let fontpath = "/System/Library/Fonts/Core/SFUI.ttf"
