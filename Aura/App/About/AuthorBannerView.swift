@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Новогодний баннер: плавное вращение градиента + мягкое мерцание.
 struct AuthorBannerView: View {
-    private let channelURL = URL(string: "https://t.me/auradev")!
+    private let channelURL = URL(string: "https://t.me/aurawelo")!
     @State private var rotation: Double = 0
     @State private var glow: CGFloat = 0.35
 
@@ -20,7 +20,7 @@ struct AuthorBannerView: View {
                 Image(systemName: "paperplane.fill")
                     .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(.white)
-                Text("Aura · tg @auradev")
+                Text("Aura · tg @aurawelo")
                     .font(.system(size: 13, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
             }

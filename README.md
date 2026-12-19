@@ -77,7 +77,7 @@ Aura is structured into several robust architectural layers:
 ## Authors & Credits
 
 ### Project Author & Maintainer
-- [auradev2k16](https://github.com/auradev2k16) (Auradev) — creator and maintainer of Aura; Telegram channel [@auradev](https://t.me/auradev).
+- [auradev2k16](https://github.com/auradev2k16) (Auradev) — creator and maintainer of Aura; Telegram channel [@aurawelo](https://t.me/aurawelo).
 
 ### Base Project
 - [rooootdev](https://github.com/rooootdev) and the [LARA](https://github.com/rooootdev/lara) contributors — the upstream base from which Aura was derived and extended.

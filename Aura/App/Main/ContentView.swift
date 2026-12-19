@@ -111,10 +111,23 @@ struct FluidPressButtonStyle: ButtonStyle {
 struct AdaptivePalette {
     let isDark: Bool
 
-    var accent: Color { .accentColor }
-    var canvasBackground: Color { Color(.systemGroupedBackground) }
-    var cardBackground: Color { Color(.secondarySystemGroupedBackground) }
-    var borderColor: Color { Color(.separator) }
+    var accent: Color { Color(red: 0.92, green: 0.72, blue: 0.20) } // новогоднее золото
+    var canvasBackground: Color { Color(red: 0.035, green: 0.09, blue: 0.07) } // ёлочнаяDepth
+    var cardBackground: Color { Color(red: 0.07, green: 0.14, blue: 0.11) }
+    var borderColor: Color { Color.white.opacity(0.10) }
+
+    /// Новогодний фон: тёмно-зелёный в красному с золотым свечением.
+    var newYearBackground: LinearGradient {
+        LinearGradient(
+            colors: isDark
+                ? [Color(red: 0.03, green: 0.11, blue: 0.07),
+                   Color(red: 0.10, green: 0.04, blue: 0.05),
+                   Color(red: 0.04, green: 0.07, blue: 0.10)]
+                : [Color(red: 0.92, green: 0.96, blue: 0.92),
+                   Color(red: 0.98, green: 0.92, blue: 0.86)],
+            startPoint: .topLeading, endPoint: .bottomTrailing
+        )
+    }
 }
 
 typealias PasscodeFluidSpring = FluidSpring
@@ -268,18 +281,32 @@ struct ContentView: View {
     var body: some View {
         NavigationView {
             ZStack {
-                theme.canvasBackground
+                theme.newYearBackground
                     .ignoresSafeArea()
 
                 SnowOverlayView()
                     .ignoresSafeArea()
 
                 List {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Aura")
-                            .font(.system(size: 34, weight: .bold))
-                            .kerning(-0.7)
-                            .foregroundColor(.primary)
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "tree.fill")
+                                .font(.system(size: 30))
+                                .foregroundStyle(
+                                    LinearGradient(colors: [.green, Color(red: 0.9, green: 0.75, blue: 0.2)],
+                                                   startPoint: .top, endPoint: .bottom)
+                                )
+                            Text("Aura")
+                                .font(.system(size: 36, weight: .heavy, design: .rounded))
+                                .foregroundStyle(
+                                    LinearGradient(colors: [.white, theme.accent],
+                                                   startPoint: .leading, endPoint: .trailing)
+                                )
+                                .kerning(-0.8)
+                        }
+                        Text("С Рождеством и Новым годом ✨")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(theme.accent.opacity(0.9))
 
                         AuthorBannerView()
                     }
