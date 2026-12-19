@@ -1,5 +1,6 @@
 import SwiftUI
 import Foundation
+import Combine
 
 struct AuraNotice: Identifiable, Codable {
     let id: UUID
