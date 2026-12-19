@@ -92,7 +92,72 @@ final class WallpaperGalleryManager: ObservableObject {
     @Published private(set) var percent: Int?
     @Published private(set) var attempt = 0
     @Published private(set) var favorites = Set(UserDefaults.standard.stringArray(forKey: "auraFavorites") ?? [])
+    @Published private(set) var waiting: [WallpaperGalleryItem] = []
+    @Published private(set) var paused = false
+    private var activeTask: URLSessionDownloadTask?
+    private var worker: Task<Void, Never>?
     private var progressID = UUID()
+
+    func enqueue(_ item: WallpaperGalleryItem) {
+        guard !isDownloading(item), !waiting.contains(where: { $0.id == item.id }) else { return }
+        waiting.append(item)
+        startNext()
+    }
+
+    func removeWaiting(_ item: WallpaperGalleryItem) {
+        waiting.removeAll { $0.id == item.id }
+    }
+
+    func togglePause() {
+        paused.toggle()
+        if paused { activeTask?.suspend() }
+        else {
+            activeTask?.resume()
+            startNext()
+        }
+    }
+
+    private func startNext() {
+        guard worker == nil, currentDownload == nil, !paused, !waiting.isEmpty else { return }
+        worker = Task {
+            defer { worker = nil }
+            while !paused && !waiting.isEmpty {
+                let item = waiting.removeFirst()
+                do { _ = try await download(item) }
+                catch { AuraInbox.shared.post(item.name, error.localizedDescription, failed: true) }
+            }
+        }
+    }
+
+    private func transfer(_ request: URLRequest, token: UUID) async throws -> (URL, URLResponse) {
+        defer { activeTask = nil }
+        return try await withCheckedThrowingContinuation { continuation in
+            let task = URLSession.shared.downloadTask(with: request) { location, response, error in
+                if let error { continuation.resume(throwing: error); return }
+                guard let location, let response else {
+                    continuation.resume(throwing: URLError(.badServerResponse))
+                    return
+                }
+                do {
+                    let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                    try FileManager.default.moveItem(at: location, to: file)
+                    continuation.resume(returning: (file, response))
+                } catch { continuation.resume(throwing: error) }
+            }
+            activeTask = task
+            if !paused { task.resume() }
+            Task { [weak self] in
+                while let self, self.progressID == token, self.activeTask === task {
+                    if !self.paused && task.countOfBytesExpectedToReceive > 0 {
+                        let amount = Double(task.countOfBytesReceived) / Double(task.countOfBytesExpectedToReceive)
+                        let value = max(0, min(99, Int(amount * 100)))
+                        if self.percent != value { self.percent = value }
+                    }
+                    try? await Task.sleep(nanoseconds: 200_000_000)
+                }
+            }
+        }
+    }
 
     func toggleFavorite(_ id: String) {
         if favorites.contains(id) { favorites.remove(id) } else { favorites.insert(id) }
@@ -178,6 +243,7 @@ final class WallpaperGalleryManager: ObservableObject {
             percent = nil
             currentDownload = nil
             downloading.remove(wallpaper.id)
+            startNext()
         }
         for number in 1...3 {
             attempt = number
@@ -187,6 +253,7 @@ final class WallpaperGalleryManager: ObservableObject {
             do {
                 let destination = try await fetchArchive(fileURL, wallpaper: wallpaper, token: token)
                 percent = 100
+                AuraInbox.shared.post(wallpaper.name, L("Загрузка завершена"))
                 let cover = coverURL(destination.lastPathComponent)
                 Task {
                     guard let data = await coverData(wallpaper) else { return }
@@ -205,16 +272,10 @@ final class WallpaperGalleryManager: ObservableObject {
     }
 
     private func fetchArchive(_ fileURL: URL, wallpaper: WallpaperGalleryItem, token: UUID) async throws -> URL {
-        let observer = AuraTransferObserver { [weak self] value in
-            Task { @MainActor [weak self] in
-                guard let self, self.progressID == token, value > (self.percent ?? -1) else { return }
-                self.percent = value
-            }
-        }
-
         var request = URLRequest(url: fileURL)
         request.timeoutInterval = 60
-        let (temporaryURL, response) = try await URLSession.shared.download(for: request, delegate: observer)
+        let (temporaryURL, response) = try await transfer(request, token: token)
+        defer { try? FileManager.default.removeItem(at: temporaryURL) }
         if let http = response as? HTTPURLResponse, [408, 500, 502, 503, 504].contains(http.statusCode) {
             throw URLError(.resourceUnavailable)
         }

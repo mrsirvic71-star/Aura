@@ -3,6 +3,7 @@ import SwiftUI
 struct WallpaperExploreView: View {
     @ObservedObject private var gallery = WallpaperGalleryManager.shared
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("auraLowData") private var lowData = false
     @State private var favoritesOnly = false
     @State private var selectedSource: String?
     @State private var searchTerm = ""
@@ -101,7 +102,7 @@ struct WallpaperExploreView: View {
                     sources
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
-                        Text(L("Нажмите для сохранения, удерживайте для импорта"))
+                        Text(L("Нажмите для загрузки в очередь, удерживайте для других действий"))
                             .font(.footnote).foregroundColor(WinterGlass.gold)
                         if let error = gallery.loadError {
                             Text(error).font(.caption).foregroundColor(.orange)
@@ -167,9 +168,9 @@ struct WallpaperExploreView: View {
                     previewURL: gallery.previewURL(for: wallpaper),
                     isDownloading: gallery.isDownloading(wallpaper),
                     percent: gallery.percent,
-                    isPaused: !gallery.downloading.isEmpty
+                    isPaused: lowData || !gallery.downloading.isEmpty
                 ) {
-                    importWallpaper(wallpaper, saveOnly: true)
+                    gallery.enqueue(wallpaper)
                 }
                 .overlay(alignment: .topLeading) {
                     Button { gallery.toggleFavorite(wallpaper.id) } label: {
@@ -178,17 +179,23 @@ struct WallpaperExploreView: View {
                     }.accessibilityLabel(L("Избранное"))
                 }
                 .task(id: wallpaper.id) {
-                    guard index.isMultiple(of: 2), gallery.downloading.isEmpty else { return }
+                    guard !lowData, index.isMultiple(of: 2), gallery.downloading.isEmpty else { return }
                     try? await Task.sleep(nanoseconds: 500_000_000)
-                    guard !Task.isCancelled, gallery.downloading.isEmpty else { return }
+                    guard !lowData, !Task.isCancelled, gallery.downloading.isEmpty else { return }
                     for next in items.dropFirst(index + 2).prefix(2) {
-                        guard !Task.isCancelled, gallery.downloading.isEmpty else { return }
+                        guard !lowData, !Task.isCancelled, gallery.downloading.isEmpty else { return }
                         if let url = gallery.previewURL(for: next) {
                             _ = await CatalogThumbnailStore.shared.image(for: url)
                         }
                     }
                 }
-                .disabled(!gallery.downloading.isEmpty)
+                .overlay(alignment: .topTrailing) {
+                    if gallery.waiting.contains(where: { $0.id == wallpaper.id }) {
+                        Image(systemName: "clock.fill").foregroundColor(WinterGlass.gold).padding(10)
+                            .background(.ultraThinMaterial, in: Circle()).padding(4)
+                            .accessibilityLabel(L("В очереди"))
+                    }
+                }
                 .contextMenu {
                     Button {
                         Task {
@@ -200,9 +207,12 @@ struct WallpaperExploreView: View {
                             }
                         }
                     } label: { Label(L("Показать на карточке телефона"), systemImage: "iphone") }
+                    Button { importWallpaper(wallpaper, saveOnly: true) } label: {
+                        Label(L("Сохранить в Файлы"), systemImage: "square.and.arrow.up")
+                    }.disabled(gallery.paused || !gallery.downloading.isEmpty || !gallery.waiting.isEmpty)
                     Button { importWallpaper(wallpaper) } label: {
                         Label(L("Импорт .tendies"), systemImage: "square.and.arrow.down")
-                    }
+                    }.disabled(gallery.paused || !gallery.downloading.isEmpty || !gallery.waiting.isEmpty)
                 }
             }
         }
@@ -258,7 +268,7 @@ private struct WallpaperGalleryCard: View {
         .buttonStyle(.plain)
         .disabled(isDownloading)
         .accessibilityLabel(Text([wallpaper.name, source, wallpaper.authors ?? ""].joined(separator: ", ")))
-        .accessibilityHint(L("Сохранить в Файлы"))
+        .accessibilityHint(L("Добавить в очередь"))
     }
 
     private var preview: some View {

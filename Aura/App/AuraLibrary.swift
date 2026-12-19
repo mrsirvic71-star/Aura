@@ -61,34 +61,21 @@ struct AuraDeviceMetrics: View {
     }
 }
 
-final class AuraTransferObserver: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
-    let report: @Sendable (Int) -> Void
-    nonisolated init(report: @escaping @Sendable (Int) -> Void) {
-        self.report = report
-        super.init()
-    }
-    nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
-                                didFinishDownloadingTo location: URL) {}
-    nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
-                                didWriteData bytesWritten: Int64, totalBytesWritten: Int64,
-                                totalBytesExpectedToWrite expected: Int64) {
-        guard expected > 0 else { return }
-        let percent = min(99, Int(Double(totalBytesWritten) / Double(expected) * 100))
-        let previous = Int(Double(totalBytesWritten - bytesWritten) / Double(expected) * 100)
-        if percent != previous { report(percent) }
-    }
-}
-
-struct AuraSavedFile: Identifiable {
+struct AuraSavedFile: Identifiable, Sendable {
     let url: URL
     let date: Date
     let size: Int
-    var id: String { url.lastPathComponent }
+    nonisolated var id: String { url.lastPathComponent }
     var title: String {
         let name = url.deletingPathExtension().lastPathComponent
         return UUID(uuidString: String(name.prefix(36))) == nil ? name : String(name.dropFirst(37))
     }
-    static func scan() -> [Self] {
+    nonisolated init(url: URL, date: Date, size: Int) {
+        self.url = url
+        self.date = date
+        self.size = size
+    }
+    nonisolated static func scan() -> [Self] {
         let root = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("WallpaperCatalog", isDirectory: true)
         let keys: Set<URLResourceKey> = [.contentModificationDateKey, .fileSizeKey, .isRegularFileKey]
@@ -103,11 +90,31 @@ struct AuraSavedFile: Identifiable {
 
 struct AuraDownloadCenter: View {
     @ObservedObject private var gallery = WallpaperGalleryManager.shared
+    @AppStorage("auraLowData") private var lowData = false
     @State private var files: [AuraSavedFile] = []
     @State private var selection: AuraSavedFile?
     @State private var query = ""
     var body: some View {
         List {
+            Section {
+                Toggle(L("Экономия трафика"), isOn: $lowData)
+                if lowData {
+                    Text(L("Без предзагрузки и анимации GIF. Сохраняются только миниатюры видимых обоев."))
+                        .font(.caption).foregroundColor(.secondary)
+                }
+                NavigationLink(destination: AuraInboxView()) {
+                    Label(L("Уведомления и обновления"), systemImage: "bell.fill")
+                }
+                NavigationLink(destination: AuraDuplicates()) {
+                    Label(L("Дубликаты"), systemImage: "doc.on.doc")
+                }
+            }.winterRow()
+            if gallery.currentDownload != nil || !gallery.waiting.isEmpty || gallery.paused {
+                Button { gallery.togglePause() } label: {
+                    Label(gallery.paused ? L("Продолжить загрузки") : L("Приостановить загрузки"),
+                          systemImage: gallery.paused ? "play.fill" : "pause.fill")
+                }.winterRow()
+            }
             if let current = gallery.currentDownload {
                 Section {
                     VStack(alignment: .leading, spacing: 9) {
@@ -119,6 +126,19 @@ struct AuraDownloadCenter: View {
                         if gallery.attempt > 1 { Text(L("Попытка") + " \(gallery.attempt)/3").font(.caption) }
                     }
                 }.winterRow()
+            }
+            if !gallery.waiting.isEmpty {
+                Section(header: Text(L("В очереди") + " · " + String(gallery.waiting.count))) {
+                    ForEach(gallery.waiting) { item in
+                        HStack {
+                            Text(item.name)
+                            Spacer()
+                            Button { gallery.removeWaiting(item) } label: {
+                                Image(systemName: "xmark.circle")
+                            }.buttonStyle(.borderless).accessibilityLabel(L("Убрать из очереди"))
+                        }.winterRow()
+                    }
+                }
             }
             Section(header: Text(L("История загрузок · офлайн"))) {
                 if files.isEmpty { Text(L("Здесь появятся скачанные обои")).foregroundColor(.secondary) }
@@ -143,8 +163,10 @@ struct AuraDownloadCenter: View {
         }
         .winterSurface().navigationTitle(L("Центр загрузок"))
         .searchable(text: $query)
-        .onAppear { files = AuraSavedFile.scan() }
-        .onChange(of: gallery.downloading) { _ in files = AuraSavedFile.scan() }
+        .task(id: gallery.downloading) {
+            let recent = await Task.detached(priority: .utility) { AuraSavedFile.scan() }.value
+            if !Task.isCancelled { files = recent }
+        }
         .sheet(item: $selection) { TendiesShareSheet(url: $0.url) }
     }
 }
@@ -308,6 +330,8 @@ struct AuraGuide: View {
                 step("photo.stack", "heart.fill", "Избранное", "Коснитесь сердца на обоях. Сердце над галереей покажет сохранённые позиции выбранного каталога.")
                 step("hand.tap", "iphone", "Превью телефона", "Удерживайте обои и выберите «Показать на карточке телефона». Это меняет только превью в Aura.")
                 step("arrow.down.circle", "folder.fill", "Офлайн", "Коснитесь обоев для загрузки. В центре загрузок откройте файл и выберите «Сохранить в Файлы».")
+                step("cube", "hand.draw", "3D-модель", "Откройте модель в карточке телефона. Перетаскивайте для вращения, разведите пальцы для увеличения.")
+                step("pause.circle", "play.circle", "Очередь", "Нажимайте на обои, чтобы добавить их в очередь. Пауза действует на все загрузки в текущем сеансе.")
                 step("paintpalette", "square.and.arrow.up", "Пресеты", "Настройте акцент, снег и заставку. Введите название и сохраните оформление. Для переноса используйте экспорт JSON.")
             }.padding()
         }.winterSurface().navigationTitle(L("Справка"))

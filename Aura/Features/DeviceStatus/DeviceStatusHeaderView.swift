@@ -39,6 +39,7 @@ struct DeviceStatusHeaderView: View {
 
     @AppStorage("auraDeviceFolded") var folded = false
     @AppStorage("auraPreviewData") var previewData = Data()
+    @State var showingStudio = false
     @State var showDevicePickerSheet = false
     @State var showLanguagePickerSheet = false
     @State var resolvedDeviceAsset: String? = nil

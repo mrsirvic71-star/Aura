@@ -60,7 +60,12 @@ struct SettingsView: View {
                         Label(L("Оформление и кэш"), systemImage: "paintpalette.fill")
                     }.winterRow()
                 }
-                if matches("Центр загрузок", "История", "скачанные обои", "офлайн") {
+                if matches("Уведомления и обновления", "проверить версию", "релиз") {
+                    NavigationLink(destination: AuraInboxView()) {
+                        Label(L("Уведомления и обновления"), systemImage: "bell.fill")
+                    }.winterRow()
+                }
+                if matches("Центр загрузок", "Экономия трафика", "Дубликаты", "Очередь", "История", "скачанные обои", "офлайн") {
                     NavigationLink(destination: AuraDownloadCenter()) {
                         Label(L("Центр загрузок"), systemImage: "arrow.down.circle.fill")
                     }.winterRow()

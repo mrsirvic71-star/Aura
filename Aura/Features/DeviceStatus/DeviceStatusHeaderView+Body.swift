@@ -153,6 +153,17 @@ extension DeviceStatusHeaderView {
             }
 
 
+            Button { showingStudio = true } label: {
+                Label(L("Открыть 3D-модель"), systemImage: "cube.fill")
+                    .font(.subheadline.bold()).frame(maxWidth: .infinity).padding(.vertical, 12)
+                    .foregroundColor(.black).background(WinterGlass.gold, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .fullScreenCover(isPresented: $showingStudio) {
+                AuraPhoneStudio(title: currentDisplayName(), asset: resolvedDeviceAsset ?? "",
+                                wallpaper: UIImage(data: previewData) ?? wallpaperAssetName.flatMap { UIImage(named: $0) },
+                                island: hasDynamicIsland, notch: hasNotch)
+            }
             AuraDeviceMetrics()
             if !previewData.isEmpty {
                 Button(L("Вернуть стандартное превью")) { previewData = Data() }
