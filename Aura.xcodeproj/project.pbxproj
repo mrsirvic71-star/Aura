@@ -666,7 +666,7 @@ BB0000000000000000000001 /* XCRemoteSwiftPackageReference "GLTFSceneKit" */ = {
 			repositoryURL = "https://github.com/magicien/GLTFSceneKit";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 1.5.0;
+				minimumVersion = 0.4.1;
 			};
 		};
 /* Begin XCSwiftPackageProductDependency section */

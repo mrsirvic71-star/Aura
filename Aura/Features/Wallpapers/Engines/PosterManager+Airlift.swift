@@ -253,14 +253,25 @@ extension PosterManager {
 
         await MainActor.run { self.setTargetProgress(0.35, text: "Airlift: " + L("Запись в %@...", "PosterBoard")) }
 
-        try await AirliftFastEngine.shared.executeParallelInjection(
-            pairingPath: pairingPath,
-            targetParentDir: targetParentDir,
-            descriptors: descriptors,
-            concurrentLimit: 32,
-            enableFFILogs: false
-        ) { progressVal, statusText in
-            self.reportProgress(progressVal, text: statusText)
+        do {
+            try await AirliftFastEngine.shared.executeParallelInjection(
+                pairingPath: pairingPath,
+                targetParentDir: targetParentDir,
+                descriptors: descriptors,
+                concurrentLimit: 32,
+                enableFFILogs: false
+            ) { progressVal, statusText in
+                self.reportProgress(progressVal, text: statusText)
+            }
+        } catch {
+            // Airlift не смог записать через exploit — пробуем запасной движок.
+            globallogger.log(L("[Airlift] Инъекция не удалась: %@. Пробуем запасной движок…", error.localizedDescription))
+            stopLiveProgressEngine()
+            let ok = await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in
+                self.applyTendiesWorseQuery(fileURL: fileURL) { success, _ in cont.resume(returning: success) }
+            }
+            if ok { return }
+            throw error
         }
 
         // Воздушная инъекция записывает файлы, но PosterBoard кэширует的状态.
