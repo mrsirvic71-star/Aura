@@ -244,13 +244,13 @@ enum TendiesExporter {
             let alpha = CGFloat(0.25 + seed2 * 0.55)
             cg.setFillColor(UIColor.white.withAlphaComponent(alpha).cgColor)
             cg.beginPath()
-            cg.addArc(withCenter: CGPoint(x: x, y: y), radius: r, startAngle: 0, endAngle: .pi * 2, clockwise: true)
+            cg.addArc(center: CGPoint(x: x, y: y), radius: r, startAngle: 0, endAngle: .pi * 2, clockwise: true)
             cg.fillPath()
             // Лёгкое свечение вокруг крупных хлопьев.
             if r > 3 {
                 cg.setFillColor(UIColor.white.withAlphaComponent(alpha * 0.25).cgColor)
                 cg.beginPath()
-                cg.addArc(withCenter: CGPoint(x: x, y: y), radius: r * 2.4, startAngle: 0, endAngle: .pi * 2, clockwise: true)
+                cg.addArc(center: CGPoint(x: x, y: y), radius: r * 2.4, startAngle: 0, endAngle: .pi * 2, clockwise: true)
                 cg.fillPath()
             }
         }

@@ -94,6 +94,8 @@ nonisolated struct TendiesDocument: Codable, Equatable {
         case name, identifier, resolution, background, linksScreens, snowEnabled, lock, home
     }
 
+    nonisolated init() {}
+
     nonisolated init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? L("Мои обои")
