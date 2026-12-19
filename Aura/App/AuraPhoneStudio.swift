@@ -187,7 +187,7 @@ private struct PhoneScene: UIViewRepresentable {
         view.backgroundColor = .clear
         view.isOpaque = false
         view.antialiasingMode = compact ? .multisampling2X : .multisampling4X
-        view.rendersContinuously = false
+        view.rendersContinuously = true   // компактное превью вращается жестом — нужна непрерывная отрисовка
         let scene = SCNScene()
         view.scene = scene
         let phone = SCNNode()
@@ -301,7 +301,6 @@ private struct PhoneScene: UIViewRepresentable {
     }
 
     func updateUIView(_ view: SCNView, context: Context) {
-        guard !compact else { return }
         guard let phone = view.scene?.rootNode.childNode(withName: "handset", recursively: false) else { return }
         phone.eulerAngles = SCNVector3(Float(pitch), Float(yaw), 0)
         let factor = Float(zoom)
