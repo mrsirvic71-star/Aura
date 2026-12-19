@@ -10,8 +10,6 @@ struct CarrierNameEditorView: View {
     @AppStorage("carrierOriginal") private var originalName: String = ""
     @EnvironmentObject private var mgr: AuraManager
 
-    private let networks = ["5G+", "5G", "LTE", "4G", "3G", "H+", "E", "✈︎"]
-
     private var plistPath: String { "/private/var/mobile/Library/Preferences/com.apple.springboard.plist" }
 
     var body: some View {
@@ -22,10 +20,7 @@ struct CarrierNameEditorView: View {
                     if enabled {
                         TextField(L("Имя оператора"), text: $carrierName)
                             .autocapitalization(.none)
-                        Picker(L("Тип сети"), selection: $carrierNetwork) {
-                            Text(L("Не менять")).tag("")
-                            ForEach(networks, id: \.self) { Text($0).tag($0) }
-                        }
+                        NetworkSwipePicker(selection: $carrierNetwork)
                     }
                 }
                 Section(header: Text(L("Применение"))) {
