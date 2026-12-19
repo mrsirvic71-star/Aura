@@ -496,7 +496,9 @@ extension PosterManager {
     }
 
     func applyTendiesWorseQuery(fileURL: URL, completion: @escaping (Bool, String) -> Void) {
-        guard !isInstalling else { return }
+        // Если предыдущая попытка «зависла» (ошибка до Task), флаг мог остаться true —
+        // разрешаем повтор без перезапуска приложения.
+        if isInstalling { isInstalling = false }
 
         guard let group = Self.resolveWorseQueryAppGroup() else {
             let msg = PosterWorseQueryError.missingAppGroup.localizedDescription
@@ -613,6 +615,9 @@ extension PosterManager {
                 }
 
                 stopLiveProgressEngine()
+                // PosterBoard кэширует раздел — без перезапуска служб новые
+                // дескрипторы не подхватываются (та же причина, что была в Airlift).
+                reloadPosterServices()
                 await MainActor.run {
                     self.currentTargetProgress = 1.0
                     self.oldVal = 1.0
