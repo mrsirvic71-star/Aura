@@ -27,19 +27,38 @@ struct AuraWelcome: View {
 struct AuraDeviceMetrics: View {
     @State private var level: Float = -1
     @State private var free = "—"
+    @State private var batteryState: UIDevice.BatteryState = .unknown
+
     private func refresh() {
         let device = UIDevice.current
-        device.isBatteryMonitoringEnabled = true
-        level = device.batteryLevel
-        let home = URL(fileURLWithPath: NSHomeDirectory())
-        if let bytes = try? home.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity {
-            free = ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+        if !device.isBatteryMonitoringEnabled { device.isBatteryMonitoringEnabled = true }
+        batteryState = device.batteryState
+        // -1 означает «неизвестно» (симулятор/не включён мониторинг) — не показываем 0%.
+        level = device.batteryLevel >= 0 ? device.batteryLevel : -1
+
+        // Поэтому NSHomeDirectory() — песочница, а не весь диск. Берём реальный том.
+        let home = URL(fileURLWithPath: "/")
+        let keys: Set<URLResourceKey> = [
+            .volumeAvailableCapacityForImportantUsageKey,
+            .volumeAvailableCapacityKey
+        ]
+        if let info = try? home.resourceValues(forKeys: keys) {
+            let bytes = info.volumeAvailableCapacityForImportantUsage ?? Int64(info.volumeAvailableCapacity ?? 0)
+            if bytes > 0 {
+                free = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+            }
         }
     }
+
+    private var batteryText: String {
+        guard level >= 0 else { return batteryState == .charging ? "⚡︎" : "—" }
+        return "\(Int((level * 100).rounded()))%"
+    }
+
     var body: some View {
         let size = UIScreen.main.nativeBounds.size
         HStack(spacing: 4) {
-            metric("battery.100", level < 0 ? "—" : "\(Int((level * 100).rounded()))%",
+            metric("battery.100", batteryText,
                    level < 0 ? .secondary : level <= 0.2 ? .red : level <= 0.4 ? .orange : .green, "Заряд")
             metric("internaldrive", free, .mint, "Свободно")
             metric("rectangle.expand.vertical", "\(Int(size.width))×\(Int(size.height))", WinterGlass.gold, "Экран")

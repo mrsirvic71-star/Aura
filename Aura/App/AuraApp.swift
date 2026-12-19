@@ -48,7 +48,7 @@ struct AuraApp: App {
     
     var body: some Scene {
         WindowGroup {
-            ExploitTabsView()
+            ContentView()
                 .id(selectedAppLanguage)
                 .environment(\.locale, Locale(identifier: AppLocalization.selectedLanguageCode))
                 .environmentObject(mgr)
