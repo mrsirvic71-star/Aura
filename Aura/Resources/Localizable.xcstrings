@@ -12,17 +12,6 @@
           }
         }
       },
-      "С Рождеством и Новым годом ✨": {
-        "extractionState": "manual",
-        "localizations": {
-          "en": {
-            "stringUnit": {
-              "state": "translated",
-              "value": "Merry Christmas and Happy New Year ✨"
-            }
-          }
-        }
-      },
       "❄ Новогодний снег": {
         "extractionState": "manual",
         "localizations": {

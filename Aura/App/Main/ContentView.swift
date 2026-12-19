@@ -343,9 +343,6 @@ struct ContentView: View {
                             .font(.system(size: 44, weight: .heavy, design: .rounded))
                             .foregroundStyle(LinearGradient(colors: [.white, WinterGlass.gold, .orange],
                                                            startPoint: .topLeading, endPoint: .bottomTrailing))
-                        Text(L("С Рождеством и Новым годом ✨"))
-                            .font(.subheadline.weight(.medium))
-                            .multilineTextAlignment(.center)
                         AuthorBannerView()
                     }
                     .padding(20)
