@@ -307,7 +307,10 @@ struct ContentView: View {
         return engines.first
     }
 
-    init() {
+    @Binding private var unavailablePage: ExploitEngine?
+
+    init(unavailablePage: Binding<ExploitEngine?> = .constant(nil)) {
+        self._unavailablePage = unavailablePage
         globallogger.capture()
     }
 
@@ -495,6 +498,7 @@ struct ContentView: View {
                 self.kfdReady = KFDEngine.isReady
                 if !finalEngines.contains(where: { $0.rawValue == self.selectedExploitRaw }),
                    let first = finalEngines.first {
+                    self.unavailablePage = ExploitEngine(rawValue: self.selectedExploitRaw)
                     self.selectedExploitRaw = first.rawValue
                 }
             }

@@ -77,6 +77,9 @@ private final class CatalogThumbnailModel: ObservableObject {
             if let existingImage {
                 loadedImage = existingImage
             } else {
+                // Skip cells that disappear immediately during a fast scroll.
+                try? await Task.sleep(nanoseconds: 45_000_000)
+                guard !Task.isCancelled else { return }
                 loadedImage = await CatalogThumbnailStore.shared.image(for: newURL)
             }
             guard !Task.isCancelled else { return }
@@ -152,6 +155,29 @@ private actor CatalogThumbnailStore {
         request.timeoutInterval = 30
         request.cachePolicy = .useProtocolCachePolicy
 
+        // A small first-frame request lets the grid appear before GIF playback.
+        if url.pathExtension.lowercased() == "gif" {
+            var firstFrame = request
+            firstFrame.setValue("bytes=0-131071", forHTTPHeaderField: "Range")
+            firstFrame.timeoutInterval = 5
+            if let (file, response) = try? await URLSession.shared.download(for: firstFrame),
+               let http = response as? HTTPURLResponse {
+                if http.statusCode == 206,
+                   http.value(forHTTPHeaderField: "Content-Range")?.hasPrefix("bytes 0-") == true,
+                   let image = disk.downloadAndStoreThumbnail(from: file, sourceURL: url, requireCompleteFrame: true) {
+                    return image
+                }
+                if http.statusCode == 200,
+                   let image = disk.downloadAndStoreThumbnail(from: file, sourceURL: url) {
+                    if let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+                       size <= 4 * 1024 * 1024, let data = try? Data(contentsOf: file) {
+                        await CatalogAnimatedThumbnailStore.shared.remember(data, for: url)
+                    }
+                    return image
+                }
+            }
+        }
+
         do {
             let (temporaryURL, response) = try await URLSession.shared.download(for: request)
             guard let response = response as? HTTPURLResponse,
@@ -219,8 +245,8 @@ nonisolated private final class CatalogThumbnailDisk: @unchecked Sendable {
         Self.decodeThumbnail(at: fileURL(for: sourceURL), maximumPixelSize: maximumPixelSize)
     }
 
-    func downloadAndStoreThumbnail(from temporaryURL: URL, sourceURL: URL) -> UIImage? {
-        guard let image = Self.decodeThumbnail(at: temporaryURL, maximumPixelSize: maximumPixelSize),
+    func downloadAndStoreThumbnail(from temporaryURL: URL, sourceURL: URL, requireCompleteFrame: Bool = false) -> UIImage? {
+        guard let image = Self.decodeThumbnail(at: temporaryURL, maximumPixelSize: maximumPixelSize, requireCompleteFrame: requireCompleteFrame),
               let cgImage = image.cgImage else { return nil }
 
         lock.lock()
@@ -244,7 +270,7 @@ nonisolated private final class CatalogThumbnailDisk: @unchecked Sendable {
         return directory.appendingPathComponent(name).appendingPathExtension("thumbnail")
     }
 
-    private static func decodeThumbnail(at url: URL, maximumPixelSize: Int) -> UIImage? {
+    private static func decodeThumbnail(at url: URL, maximumPixelSize: Int, requireCompleteFrame: Bool = false) -> UIImage? {
         guard FileManager.default.fileExists(atPath: url.path),
               let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               CGImageSourceGetCount(source) > 0 else { return nil }
@@ -255,6 +281,7 @@ nonisolated private final class CatalogThumbnailDisk: @unchecked Sendable {
             kCGImageSourceThumbnailMaxPixelSize: maximumPixelSize
         ] as CFDictionary
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return nil }
+        if requireCompleteFrame && CGImageSourceGetStatusAtIndex(source, 0) != .statusComplete { return nil }
         return UIImage(cgImage: image)
     }
 

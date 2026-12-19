@@ -152,7 +152,7 @@ struct WallpaperExploreView: View {
 
     private func wallpaperGrid(_ items: [WallpaperGalleryItem]) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 12)], spacing: 16) {
-            ForEach(Array(items.enumerated()), id: \.element.id) { index, wallpaper in
+            ForEach(items) { wallpaper in
                 WallpaperGalleryCard(
                     wallpaper: wallpaper,
                     source: sourceName(wallpaper.sourceURL),
@@ -162,7 +162,6 @@ struct WallpaperExploreView: View {
                 ) {
                     importWallpaper(wallpaper, saveOnly: true)
                 }
-                .onAppear { prefetchPreviews(after: index, in: items) }
                 .disabled(!gallery.downloading.isEmpty)
                 .contextMenu {
                     Button { importWallpaper(wallpaper) } label: {
@@ -171,14 +170,6 @@ struct WallpaperExploreView: View {
                 }
             }
         }
-    }
-
-    private func prefetchPreviews(after index: Int, in items: [WallpaperGalleryItem]) {
-        let start = index + 1
-        let end = min(items.count, start + 9)
-        guard start < end else { return }
-        let urls = (start..<end).compactMap { gallery.previewURL(for: items[$0]) }
-        CatalogThumbnailPrefetch.prefetch(urls)
     }
 
     private func importWallpaper(_ wallpaper: WallpaperGalleryItem, saveOnly: Bool = false) {
