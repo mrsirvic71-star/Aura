@@ -232,16 +232,25 @@ struct AppStyledIcon: View {
 }
 
 struct WinterGlass: View {
-    static let gold = Color(red: 1, green: 0.82, blue: 0.45)
+    static var gold: Color {
+        switch UserDefaults.standard.string(forKey: "auraAccent") {
+        case "mint": return .mint
+        case "rose": return Color(red: 1, green: 0.58, blue: 0.72)
+        default: return Color(red: 1, green: 0.82, blue: 0.45)
+        }
+    }
+    @AppStorage("auraAccent") private var accentName = "gold"
+    init(radius: CGFloat = 22) { self.radius = radius }
     var radius: CGFloat = 22
 
     var body: some View {
+        let accent = accentName == "mint" ? Color.mint : Self.gold
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         shape.fill(.ultraThinMaterial)
             .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.16), .green.opacity(0.07),
                                                          .black.opacity(0.18)],
                                                startPoint: .topLeading, endPoint: .bottomTrailing)))
-            .overlay(shape.strokeBorder(LinearGradient(colors: [Self.gold.opacity(0.65), .white.opacity(0.06),
+            .overlay(shape.strokeBorder(LinearGradient(colors: [accent.opacity(0.65), .white.opacity(0.06),
                                                                  .mint.opacity(0.32)],
                                                        startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
             .allowsHitTesting(false)

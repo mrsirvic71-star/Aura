@@ -1,3 +1,4 @@
+import UIKit
 import Combine
 import Foundation
 
@@ -87,6 +88,32 @@ final class WallpaperGalleryManager: ObservableObject {
     @Published private(set) var loadError: String?
     @Published private(set) var downloading: Set<String> = []
 
+    @Published private(set) var currentDownload: WallpaperGalleryItem?
+    @Published private(set) var percent: Int?
+    @Published private(set) var attempt = 0
+    @Published private(set) var favorites = Set(UserDefaults.standard.stringArray(forKey: "auraFavorites") ?? [])
+    private var progressID = UUID()
+
+    func toggleFavorite(_ id: String) {
+        if favorites.contains(id) { favorites.remove(id) } else { favorites.insert(id) }
+        UserDefaults.standard.set(Array(favorites), forKey: "auraFavorites")
+    }
+
+    private func coverURL(_ name: String) -> URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("AuraCovers", isDirectory: true).appendingPathComponent(name + ".jpg")
+    }
+
+    func savedCover(_ name: String) -> UIImage? {
+        UIImage(contentsOfFile: coverURL(name).path)
+    }
+
+    func coverData(_ item: WallpaperGalleryItem) async -> Data? {
+        guard let url = previewURL(for: item),
+              let image = await CatalogThumbnailStore.shared.image(for: url) else { return nil }
+        return image.jpegData(compressionQuality: 0.78)
+    }
+
     private var sources: [WallpaperRepoSource] = loadWallpaperRepoSources()
 
     func previewURL(for wallpaper: WallpaperGalleryItem) -> URL? {
@@ -141,15 +168,56 @@ final class WallpaperGalleryManager: ObservableObject {
     }
 
     func download(_ wallpaper: WallpaperGalleryItem) async throws -> URL {
-        guard !isDownloading(wallpaper) else { throw URLError(.cancelled) }
+        guard downloading.isEmpty else { throw URLError(.cancelled) }
         guard let fileURL = downloadURL(for: wallpaper) else { throw URLError(.badURL) }
 
         downloading.insert(wallpaper.id)
-        defer { downloading.remove(wallpaper.id) }
+        currentDownload = wallpaper
+        defer {
+            progressID = UUID()
+            percent = nil
+            currentDownload = nil
+            downloading.remove(wallpaper.id)
+        }
+        for number in 1...3 {
+            attempt = number
+            percent = nil
+            let token = UUID()
+            progressID = token
+            do {
+                let destination = try await fetchArchive(fileURL, wallpaper: wallpaper, token: token)
+                percent = 100
+                let cover = coverURL(destination.lastPathComponent)
+                Task {
+                    guard let data = await coverData(wallpaper) else { return }
+                    try? FileManager.default.createDirectory(at: cover.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try? data.write(to: cover, options: .atomic)
+                    self.objectWillChange.send()
+                }
+                return destination
+            } catch let error as URLError where number < 3 &&
+                [.timedOut, .networkConnectionLost, .cannotConnectToHost, .notConnectedToInternet,
+                 .dnsLookupFailed, .resourceUnavailable].contains(error.code) {
+                try await Task.sleep(nanoseconds: UInt64(number) * 1_000_000_000)
+            }
+        }
+        throw URLError(.cannotLoadFromNetwork)
+    }
+
+    private func fetchArchive(_ fileURL: URL, wallpaper: WallpaperGalleryItem, token: UUID) async throws -> URL {
+        let observer = AuraTransferObserver { [weak self] value in
+            Task { @MainActor [weak self] in
+                guard let self, self.progressID == token, value > (self.percent ?? -1) else { return }
+                self.percent = value
+            }
+        }
 
         var request = URLRequest(url: fileURL)
         request.timeoutInterval = 60
-        let (temporaryURL, response) = try await URLSession.shared.download(for: request)
+        let (temporaryURL, response) = try await URLSession.shared.download(for: request, delegate: observer)
+        if let http = response as? HTTPURLResponse, [408, 500, 502, 503, 504].contains(http.statusCode) {
+            throw URLError(.resourceUnavailable)
+        }
         try Self.validate(response)
 
         let handle = try FileHandle(forReadingFrom: temporaryURL)
@@ -187,7 +255,8 @@ final class WallpaperGalleryManager: ObservableObject {
         }
         rebuildPublishedContent()
 
-        await withTaskGroup(of: (String, Result<WallpaperRepoData, Error>).self) { group in
+        typealias CatalogResponse = (String, Result<WallpaperRepoData, Error>)
+        await withTaskGroup(of: CatalogResponse.self) { group in
             for source in requestSources {
                 group.addTask {
                     do {

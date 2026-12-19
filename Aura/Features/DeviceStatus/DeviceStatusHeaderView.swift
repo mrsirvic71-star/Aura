@@ -37,6 +37,8 @@ struct DeviceStatusHeaderView: View {
     @AppStorage("savedDeviceIndex") var savedDeviceIndex: Int = -1
     @AppStorage("isManualDeviceOverride") var isManualDeviceOverride: Bool = false
 
+    @AppStorage("auraDeviceFolded") var folded = false
+    @AppStorage("auraPreviewData") var previewData = Data()
     @State var showDevicePickerSheet = false
     @State var showLanguagePickerSheet = false
     @State var resolvedDeviceAsset: String? = nil

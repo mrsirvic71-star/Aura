@@ -113,7 +113,7 @@ private final class CatalogThumbnailModel: ObservableObject {
     }
 }
 
-private actor CatalogThumbnailStore {
+actor CatalogThumbnailStore {
     static let shared = CatalogThumbnailStore()
 
     private let memory = NSCache<NSURL, UIImage>()
@@ -124,6 +124,8 @@ private actor CatalogThumbnailStore {
         memory.countLimit = 80
         memory.totalCostLimit = 48 * 1024 * 1024
     }
+
+    func trimCache() { disk.trim() }
 
     func image(for url: URL) async -> UIImage? {
         let key = url as NSURL
@@ -227,8 +229,16 @@ nonisolated private final class CatalogThumbnailDisk: @unchecked Sendable {
     private let lock = NSLock()
     private var writesSincePrune = 0
     private let maximumPixelSize = 640
-    private let maximumBytes = 64 * 1024 * 1024
-    private let prunedBytes = 48 * 1024 * 1024
+    private var maximumBytes: Int {
+        let limit = UserDefaults.standard.integer(forKey: "auraCacheMB")
+        return ([32, 64, 128, 256].contains(limit) ? limit : 64) * 1024 * 1024
+    }
+    private var prunedBytes: Int { maximumBytes * 9 / 10 }
+    func trim() {
+        lock.lock()
+        defer { lock.unlock() }
+        pruneIfNeeded()
+    }
 
     fileprivate init() {
         var directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first

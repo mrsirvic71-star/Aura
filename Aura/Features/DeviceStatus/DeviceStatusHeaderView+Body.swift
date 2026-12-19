@@ -5,6 +5,15 @@ import SwiftUI
 extension DeviceStatusHeaderView {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            Button { folded.toggle() } label: {
+                HStack {
+                    Label(folded ? currentDisplayName() : L("Моё устройство"), systemImage: "iphone")
+                        .font(.subheadline.bold())
+                    Spacer()
+                    Image(systemName: folded ? "chevron.down" : "chevron.up")
+                }.foregroundColor(WinterGlass.gold).padding(.vertical, 6).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            if !folded {
             HStack(spacing: 12) {
                 ZStack(alignment: .leading) {
                     if let asset = resolvedDeviceAsset,
@@ -20,7 +29,9 @@ extension DeviceStatusHeaderView {
                         let notchOffsetX = screenOffsetX
 
                         Group {
-                            if let wallpaperName = wallpaperAssetName,
+                            if let selected = UIImage(data: previewData) {
+                                Image(uiImage: selected).resizable().scaledToFill()
+                            } else if let wallpaperName = wallpaperAssetName,
                                let wallpaperImage = UIImage(named: wallpaperName) {
                                 Image(uiImage: wallpaperImage)
                                     .resizable()
@@ -64,7 +75,10 @@ extension DeviceStatusHeaderView {
                     } else {
                         ZStack {
                             WinterGlass(radius: 16)
-                            if isDetecting {
+                            if let selected = UIImage(data: previewData) {
+                                Image(uiImage: selected).resizable().scaledToFill().frame(width: 60, height: 105)
+                                    .clipShape(RoundedRectangle(cornerRadius: 13))
+                            } else if isDetecting {
                                 ProgressView()
                                     .progressViewStyle(CircularProgressViewStyle())
                             } else {
@@ -85,6 +99,8 @@ extension DeviceStatusHeaderView {
                     Image(systemName: "sparkles").foregroundColor(WinterGlass.gold)
                         .font(.caption).padding(5)
                 }
+                .rotation3DEffect(.degrees(-16), axis: (x: 0.15, y: 1, z: 0), perspective: 0.6)
+                .shadow(color: .black.opacity(0.45), radius: 8, x: 7, y: 9)
                 .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 6) {
@@ -137,6 +153,11 @@ extension DeviceStatusHeaderView {
             }
 
 
+            AuraDeviceMetrics()
+            if !previewData.isEmpty {
+                Button(L("Вернуть стандартное превью")) { previewData = Data() }
+                    .buttonStyle(.borderless).font(.caption)
+            }
             Button {
                 showDevicePickerSheet = true
             } label: {
@@ -176,6 +197,7 @@ extension DeviceStatusHeaderView {
                 .contentShape(Capsule())
             }
             .buttonStyle(FluidPressButtonStyle())
+            }
         }
         .padding(.vertical, 10)
         .hideRowSeparatorCompat()

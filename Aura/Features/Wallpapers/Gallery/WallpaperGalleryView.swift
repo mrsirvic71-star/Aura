@@ -3,6 +3,7 @@ import SwiftUI
 struct WallpaperExploreView: View {
     @ObservedObject private var gallery = WallpaperGalleryManager.shared
     @Environment(\.dismiss) private var dismiss
+    @State private var favoritesOnly = false
     @State private var selectedSource: String?
     @State private var searchTerm = ""
     @State private var alertMessage: String?
@@ -22,7 +23,7 @@ struct WallpaperExploreView: View {
     }
 
     private var displayed: [WallpaperGalleryItem] {
-        let items = gallery.wallpapers.filter { selectedSource == nil || $0.sourceURL == selectedSource }
+        let items = gallery.wallpapers.filter { (selectedSource == nil || $0.sourceURL == selectedSource) && (!favoritesOnly || gallery.favorites.contains($0.id)) }
         let query = searchTerm.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !query.isEmpty else { return items }
         return items.filter {
@@ -64,6 +65,10 @@ struct WallpaperExploreView: View {
     private var sources: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
+                Button { favoritesOnly.toggle() } label: {
+                    Label(String(gallery.favorites.count), systemImage: favoritesOnly ? "heart.fill" : "heart")
+                        .foregroundColor(.pink).padding(10).background(Color.pink.opacity(0.14), in: Capsule())
+                }.accessibilityLabel(L("Избранное"))
                 tab(L("Все"), icon: "square.grid.2x2.fill", source: nil, count: gallery.wallpapers.count)
                 ForEach(gallery.repos) { repo in
                     tab(sourceName(repo.url), icon: repo.error == nil ? "photo.stack" : "exclamationmark.triangle",
@@ -136,6 +141,9 @@ struct WallpaperExploreView: View {
                 } label: { Image(systemName: "arrow.clockwise") }
                 .disabled(gallery.isLoading)
                 .accessibilityLabel(L("Обновить"))
+                NavigationLink(destination: AuraDownloadCenter()) {
+                    Image(systemName: "arrow.down.circle")
+                }.accessibilityLabel(L("Центр загрузок"))
                 Button { showRepoMgr = true } label: {
                     Image(systemName: "shippingbox")
                 }
@@ -152,18 +160,46 @@ struct WallpaperExploreView: View {
 
     private func wallpaperGrid(_ items: [WallpaperGalleryItem]) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 12)], spacing: 16) {
-            ForEach(items) { wallpaper in
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, wallpaper in
                 WallpaperGalleryCard(
                     wallpaper: wallpaper,
                     source: sourceName(wallpaper.sourceURL),
                     previewURL: gallery.previewURL(for: wallpaper),
                     isDownloading: gallery.isDownloading(wallpaper),
+                    percent: gallery.percent,
                     isPaused: !gallery.downloading.isEmpty
                 ) {
                     importWallpaper(wallpaper, saveOnly: true)
                 }
+                .overlay(alignment: .topLeading) {
+                    Button { gallery.toggleFavorite(wallpaper.id) } label: {
+                        Image(systemName: gallery.favorites.contains(wallpaper.id) ? "heart.fill" : "heart")
+                            .foregroundColor(.pink).padding(10).background(.ultraThinMaterial, in: Circle()).padding(4)
+                    }.accessibilityLabel(L("Избранное"))
+                }
+                .task(id: wallpaper.id) {
+                    guard index.isMultiple(of: 2), gallery.downloading.isEmpty else { return }
+                    try? await Task.sleep(nanoseconds: 500_000_000)
+                    guard !Task.isCancelled, gallery.downloading.isEmpty else { return }
+                    for next in items.dropFirst(index + 2).prefix(2) {
+                        guard !Task.isCancelled, gallery.downloading.isEmpty else { return }
+                        if let url = gallery.previewURL(for: next) {
+                            _ = await CatalogThumbnailStore.shared.image(for: url)
+                        }
+                    }
+                }
                 .disabled(!gallery.downloading.isEmpty)
                 .contextMenu {
+                    Button {
+                        Task {
+                            if let data = await gallery.coverData(wallpaper) {
+                                UserDefaults.standard.set(data, forKey: "auraPreviewData")
+                            } else {
+                                alertMessage = L("Превью недоступно")
+                                showAlert = true
+                            }
+                        }
+                    } label: { Label(L("Показать на карточке телефона"), systemImage: "iphone") }
                     Button { importWallpaper(wallpaper) } label: {
                         Label(L("Импорт .tendies"), systemImage: "square.and.arrow.down")
                     }
@@ -195,6 +231,7 @@ private struct WallpaperGalleryCard: View {
     let source: String
     let previewURL: URL?
     let isDownloading: Bool
+    let percent: Int?
     let isPaused: Bool
     let onDownload: () -> Void
 
@@ -232,14 +269,19 @@ private struct WallpaperGalleryCard: View {
 
             if let award = wallpaper.contest, !award.isEmpty {
                 VStack {
-                    Text(award).font(.caption2.bold()).lineLimit(1).padding(6)
+                    Text(award).font(.caption2.bold()).lineLimit(1).padding(6).padding(.leading, 32)
                         .background(.ultraThinMaterial, in: Capsule()).padding(6)
                     Spacer()
                 }
             }
             if isDownloading {
                 Color.black.opacity(0.35)
-                ProgressView().tintCompat(.white)
+                if let percent {
+                    VStack {
+                        Text("\(percent)%").bold().monospacedDigit()
+                        ProgressView(value: Double(percent), total: 100).tint(.mint)
+                    }.padding().background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
+                } else { ProgressView().tintCompat(.white) }
             }
         }
         .aspectRatio(390.0 / 844.0, contentMode: .fit)

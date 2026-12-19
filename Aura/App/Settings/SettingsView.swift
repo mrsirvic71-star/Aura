@@ -44,16 +44,45 @@ struct SettingsView: View {
     @State private var stashingKRWNow: Bool = false
     @State private var kcacheErrorMessage: String? = nil
 
+    @State private var search = ""
+
+    private func matches(_ keys: String...) -> Bool {
+        let term = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        return term.isEmpty || keys.contains { $0.localizedCaseInsensitiveContains(term) || L($0).localizedCaseInsensitiveContains(term) }
+    }
+
     var body: some View {
         NavigationView {
             List {
-                aboutSection.winterRow()
-                exploitMethodSection.winterRow()
-                kernelcacheSection.winterRow()
-                applicationPreferencesSection.winterRow()
-                fileManagerPreferencesSection.winterRow()
-                remoteCallSection.winterRow()
+                if matches("О программе", "Aura", "Telegram", "версия") { aboutSection.winterRow() }
+                if matches("Оформление и кэш", "Заставка Aura", "Акцент", "Мои пресеты", "Экспорт JSON", "Импорт JSON", "карточка телефона", "кеш", "миниатюры", "снег") {
+                    NavigationLink(destination: AuraStylePanel()) {
+                        Label(L("Оформление и кэш"), systemImage: "paintpalette.fill")
+                    }.winterRow()
+                }
+                if matches("Центр загрузок", "История", "скачанные обои", "офлайн") {
+                    NavigationLink(destination: AuraDownloadCenter()) {
+                        Label(L("Центр загрузок"), systemImage: "arrow.down.circle.fill")
+                    }.winterRow()
+                }
+                if matches("Справка", "помощь", "избранное", "превью") {
+                    NavigationLink(destination: AuraGuide()) {
+                        Label(L("Справка"), systemImage: "questionmark.circle.fill")
+                    }.winterRow()
+                }
+                if matches("Метод эксплойта", "Hybrid", "VFS", "SBX") { exploitMethodSection.winterRow() }
+                if matches("Кэш ядра (Kernelcache)", "Загрузить Kernelcache", "ipsw") { kernelcacheSection.winterRow() }
+                if matches("Приложение", "Работа в фоне (Keep Alive)", "Компактный вывод журнала (без разделителей)", "❄ Новогодний снег", "Отображение журнала") {
+                    applicationPreferencesSection.winterRow()
+                }
+                if matches("Файловый менеджер", "Отображение названий программ", "Рекурсивный поиск в проводнике", "Отображать проводник в нижней панели") {
+                    fileManagerPreferencesSection.winterRow()
+                }
+                if matches("Системные инъекции (RemoteCall)", "Кэшировать примитивы KRW (Stash)", "Удерживать вызовы SpringBoard (iOS 16)", "Разрешить больше 10 иконок в Dock") {
+                    remoteCallSection.winterRow()
+                }
             }
+            .searchable(text: $search, prompt: Text(L("Поиск по настройкам")))
             .winterSurface()
             .navigationTitle("Настройки")
             .fileImporter(

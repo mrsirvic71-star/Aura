@@ -16,6 +16,9 @@ var weonadebugbuild_pjbweouttahereexclamationmark: Bool = false
 
 @main
 struct AuraApp: App {
+    @State private var welcome = true
+    @AppStorage("auraWelcome") private var showWelcome = true
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @StateObject private var mgr = AuraManager.shared
     @Environment(\.scenePhase) private var scenePhase
     
@@ -55,6 +58,14 @@ struct AuraApp: App {
                             .brightness(-1.0)
                             .ignoresSafeArea()
                     }
+                }
+                .overlay {
+                    if welcome && showWelcome { AuraWelcome().transition(.opacity).allowsHitTesting(false) }
+                }
+                .task {
+                    guard welcome else { return }
+                    if showWelcome && !reduced { try? await Task.sleep(nanoseconds: 850_000_000) }
+                    withAnimation(.easeOut(duration: 0.2)) { welcome = false }
                 }
                 .sheet(isPresented: logsSheetBinding) {
                     LogsView(logger: globallogger)
