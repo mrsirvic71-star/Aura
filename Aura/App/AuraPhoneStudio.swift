@@ -223,8 +223,12 @@ private struct PhoneScene: UIViewRepresentable {
             if maxDim > 0 {
                 let target: Float = 3.6
                 let k = target / maxDim
-                phone.scale = SCNVector3(k, k, k)
-                phone.userData = ["baseScale": k]
+                // Масштаб модели кладём на дочерний узел, чтобы updateUIView
+                // мог свободно менять zoom на родительском "handset".
+                let content = SCNNode()
+                for child in phone.childNodes { child.removeFromParentNode(); content.addChildNode(child) }
+                content.scale = SCNVector3(k, k, k)
+                phone.addChildNode(content)
             }
             // Камера и свет для реальной модели.
             let camera = SCNNode()
@@ -353,9 +357,8 @@ private struct PhoneScene: UIViewRepresentable {
     func updateUIView(_ view: SCNView, context: Context) {
         guard !compact else { return }
         guard let phone = view.scene?.rootNode.childNode(withName: "handset", recursively: false) else { return }
-        phone.eulerAngles = SCNVector3(Float(pitch), Float(yaw), 0)
-        let base = (phone.userData?["baseScale"] as? NSNumber)?.floatValue ?? 1
-        let factor = Float(zoom) * base
+        phone.eulerAngles = SCNVector3(Float(pitch), Float(yaw), Float(0))
+        let factor = Float(zoom)
         phone.scale = SCNVector3(factor, factor, factor)
         view.setNeedsDisplay()
     }
