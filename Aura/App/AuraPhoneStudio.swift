@@ -163,6 +163,123 @@ private struct PhoneScene: UIViewRepresentable {
         return colors.first { key.contains($0.0) }?.1 ?? UIColor(white: 0.52, alpha: 1)
     }
 
+    private func rearImage() -> UIImage? {
+        let aliases: [String: String] = [
+            "iphone12MiniBlue": "iphone12Blue",
+            "iphone12MiniGreen": "iphone12green",
+            "iphone12MiniPurple": "iphone12Purple",
+            "iphone12MiniRED": "iphone12RED",
+            "iphone12MiniWhite": "iphone12White",
+            "iphone13MiniBlue": "iphone13Blue",
+            "iphone13MiniGreen": "iphone13Green",
+            "iphone13MiniMidnight": "iphone13Midnight",
+            "iphone13MiniPink": "iphone13pink",
+            "iphone13MiniRED": "iphone13RED",
+            "iphone13MiniStarLight": "iphone13StarLight",
+            "iphone14PlusBlue": "iphone14Blue",
+            "iphone14PlusMidnight": "iphone14Midnight",
+            "iphone14PlusPurple": "iphone14Purple",
+            "iphone14PlusRED": "iphone14RED",
+            "iphone14PlusYellow": "iphone14Yellow",
+            "iphone14ProMaxDeepPurple": "iphone14ProPurple",
+            "iphone14ProMaxGold": "iphone14ProGold",
+            "iphone15PlusBlue": "iphone15Blue",
+            "iphone15PlusGreen": "iphone15Green",
+            "iphone15PlusPink": "iphone15Pink",
+            "iphone15PlusYellow": "iphone15Yellow",
+            "iphone16PlusBlack": "iphone16Black",
+            "iphone16PlusPink": "iphone16Pink",
+            "iphone16PlusTeal": "iphone16Teal",
+            "iphone16PlusUltramarine": "iphone16Ultramarine",
+            "iphone16PlusWhite": "iphone16White",
+            "iphone16proWhite": "iphone16ProWhite",
+            "iphone17ProOrange": "iphone17CosmicOrange",
+            "iphoneXsMaxSilver": "iphoneXsilver",
+            "iphoneXsMaxSpaceGray": "iphoneXspaceGray",
+        ]
+        guard asset != "iphone17CosmicOrange" else { return nil }
+        let name = aliases[asset] ?? asset
+        guard !name.isEmpty, let source = UIImage(named: name)?.cgImage else { return nil }
+        // Precomputed opaque bounds avoid scanning every pixel on the main thread.
+        let bounds: CGRect
+        switch name {
+        case "iphone13ProGreen": bounds = CGRect(x: 148, y: 8, width: 385, height: 776)
+        case "iphone13ProGold", "iphone13ProGraphite", "iphone13ProSilver": bounds = CGRect(x: 149, y: 8, width: 382, height: 774)
+        case "iphone13ProBlue": bounds = CGRect(x: 149, y: 8, width: 383, height: 776)
+        case "iphoneXsilver": bounds = CGRect(x: 151, y: 0, width: 398, height: 789)
+        case "iphoneXrBlack": bounds = CGRect(x: 151, y: 1, width: 387, height: 786)
+        case "iphone17CosmicOrange", "iphone17ProBlue", "iphone17ProSilver": bounds = CGRect(x: 153, y: 4, width: 379, height: 784)
+        case "iphone11yellow": bounds = CGRect(x: 153, y: 4, width: 396, height: 780)
+        case "iphoneXspaceGray": bounds = CGRect(x: 154, y: 0, width: 390, height: 782)
+        case "iphone15ProWhite": bounds = CGRect(x: 154, y: 2, width: 385, height: 787)
+        case "iphone14Blue": bounds = CGRect(x: 154, y: 2, width: 387, height: 782)
+        case "iphone11Purple": bounds = CGRect(x: 154, y: 4, width: 392, height: 776)
+        case "iphone16proNatural": bounds = CGRect(x: 154, y: 6, width: 376, height: 778)
+        case "iphone11Green": bounds = CGRect(x: 154, y: 14, width: 387, height: 764)
+        case "iphone11Red": bounds = CGRect(x: 155, y: 4, width: 394, height: 778)
+        case "iphoneXrBlue": bounds = CGRect(x: 155, y: 7, width: 386, height: 764)
+        case "iphone11ProGold": bounds = CGRect(x: 155, y: 13, width: 380, height: 763)
+        case "iphone15ProNatural": bounds = CGRect(x: 156, y: 0, width: 383, height: 788)
+        case "iphone13Blue": bounds = CGRect(x: 156, y: 0, width: 385, height: 781)
+        case "iphone16Pink": bounds = CGRect(x: 156, y: 0, width: 385, height: 785)
+        case "iphone16Black": bounds = CGRect(x: 156, y: 0, width: 388, height: 789)
+        case "iphone15Yellow": bounds = CGRect(x: 156, y: 7, width: 384, height: 781)
+        case "iphone16Ultramarine": bounds = CGRect(x: 156, y: 10, width: 377, height: 767)
+        case "iphone16Teal": bounds = CGRect(x: 156, y: 14, width: 379, height: 771)
+        case "iphone11ProSilver": bounds = CGRect(x: 156, y: 17, width: 380, height: 755)
+        case "iphoneAirGold", "iphoneAirWhite": bounds = CGRect(x: 157, y: 0, width: 382, height: 789)
+        case "iphoneAIRblue": bounds = CGRect(x: 157, y: 2, width: 382, height: 787)
+        case "iphoneStarLight": bounds = CGRect(x: 157, y: 6, width: 382, height: 772)
+        case "iphone17Black": bounds = CGRect(x: 158, y: 1, width: 382, height: 788)
+        case "iphone13Midnight": bounds = CGRect(x: 158, y: 2, width: 389, height: 787)
+        case "iphone12Purple": bounds = CGRect(x: 158, y: 4, width: 386, height: 778)
+        case "iphone12ProGraphite", "iphone12RED", "iphone12White": bounds = CGRect(x: 158, y: 5, width: 384, height: 777)
+        case "iphone16White": bounds = CGRect(x: 158, y: 7, width: 381, height: 777)
+        case "iphone16proBlack": bounds = CGRect(x: 158, y: 8, width: 377, height: 778)
+        case "iphoneXrYellow": bounds = CGRect(x: 158, y: 9, width: 387, height: 764)
+        case "iphone14Yellow": bounds = CGRect(x: 158, y: 12, width: 382, height: 771)
+        case "iphoneXrCoral": bounds = CGRect(x: 158, y: 12, width: 386, height: 763)
+        case "iphone11Black": bounds = CGRect(x: 158, y: 14, width: 385, height: 761)
+        case "iphone11ProSpaceGray": bounds = CGRect(x: 158, y: 17, width: 379, height: 755)
+        case "iphone11ProGreen": bounds = CGRect(x: 158, y: 19, width: 377, height: 751)
+        case "iphone15ProBlue": bounds = CGRect(x: 159, y: 1, width: 382, height: 788)
+        case "iphone12proSilver": bounds = CGRect(x: 159, y: 3, width: 382, height: 776)
+        case "iphone15ProBlack": bounds = CGRect(x: 159, y: 3, width: 382, height: 785)
+        case "iphone14ProSilver": bounds = CGRect(x: 159, y: 5, width: 381, height: 775)
+        case "iphone13pink": bounds = CGRect(x: 159, y: 6, width: 382, height: 775)
+        case "iphone17Green": bounds = CGRect(x: 159, y: 7, width: 376, height: 778)
+        case "iphone15Pink": bounds = CGRect(x: 159, y: 8, width: 380, height: 775)
+        case "iphoneXrWhite": bounds = CGRect(x: 159, y: 8, width: 386, height: 763)
+        case "iphone13RED", "iphone14RED": bounds = CGRect(x: 159, y: 10, width: 379, height: 768)
+        case "iphone15Blue": bounds = CGRect(x: 159, y: 10, width: 380, height: 769)
+        case "iphone15Graphite": bounds = CGRect(x: 159, y: 11, width: 381, height: 775)
+        case "iphone12ProBlue": bounds = CGRect(x: 160, y: 1, width: 376, height: 761)
+        case "iphone16ProDisert": bounds = CGRect(x: 160, y: 12, width: 374, height: 773)
+        case "iphoneXrRED": bounds = CGRect(x: 160, y: 14, width: 383, height: 760)
+        case "iphone11White": bounds = CGRect(x: 160, y: 15, width: 382, height: 756)
+        case "iphone13Green": bounds = CGRect(x: 161, y: 4, width: 386, height: 780)
+        case "iphone16ProWhite": bounds = CGRect(x: 161, y: 10, width: 377, height: 771)
+        case "iphone12ProGold": bounds = CGRect(x: 161, y: 12, width: 374, height: 764)
+        case "iphone14ProBlack": bounds = CGRect(x: 161, y: 15, width: 375, height: 764)
+        case "iphone14ProPurple": bounds = CGRect(x: 162, y: 10, width: 372, height: 761)
+        case "iphoneBlack": bounds = CGRect(x: 162, y: 10, width: 378, height: 769)
+        case "iphone14Purple": bounds = CGRect(x: 162, y: 12, width: 375, height: 759)
+        case "iphone14ProGold": bounds = CGRect(x: 162, y: 13, width: 375, height: 763)
+        case "iphone17blue": bounds = CGRect(x: 163, y: 5, width: 375, height: 774)
+        case "iphone12Blue": bounds = CGRect(x: 163, y: 5, width: 384, height: 780)
+        case "iphone17Lavender": bounds = CGRect(x: 163, y: 9, width: 374, height: 772)
+        case "iphoneAirBlack": bounds = CGRect(x: 164, y: 6, width: 375, height: 775)
+        case "iphone17White": bounds = CGRect(x: 164, y: 7, width: 374, height: 771)
+        case "iphone13StarLight": bounds = CGRect(x: 165, y: 11, width: 378, height: 764)
+        case "iphone12green": bounds = CGRect(x: 166, y: 6, width: 383, height: 777)
+        case "iphone15Green": bounds = CGRect(x: 168, y: 11, width: 374, height: 763)
+        case "iphone14Midnight": bounds = CGRect(x: 168, y: 12, width: 375, height: 761)
+        default: return nil
+        }
+        guard let cropped = source.cropping(to: bounds) else { return nil }
+        return UIImage(cgImage: cropped)
+    }
+
     private func screenImage() -> UIImage {
         let rect = CGRect(x: 0, y: 0, width: 390, height: PhoneProfile(asset).classic ? 694 : 844)
         return UIGraphicsImageRenderer(size: rect.size, format: {
@@ -291,7 +408,7 @@ private struct PhoneScene: UIViewRepresentable {
         }
         let profile = PhoneProfile(asset)
         let shell = finish
-        let depth: CGFloat = profile.thin ? 0.155 : 0.23
+        let depth: CGFloat = profile.thin ? 0.155 : (profile.key.hasPrefix("iphone15pro") ? 0.243 : 0.23)
         let front = Float(depth / 2)
         let radius: CGFloat = profile.classic ? 0.25 : 0.34
         slab(2.08, 4.36, depth, radius, shell, 0, 0, 0)
@@ -312,6 +429,44 @@ private struct PhoneScene: UIViewRepresentable {
         }
         for y: Float in [0.92, 0.42] { slab(0.06, 0.37, 0.105, 0.026, shell, -1.05, y, 0) }
         slab(0.06, 0.63, 0.105, 0.026, shell, 1.05, 0.55, 0)
+        // The camera platform carries the same UV region as the back glass.
+        if let rear = rearImage(), let texture = rear.cgImage {
+            func surface(_ region: CGRect, _ lift: Float, _ corner: CGFloat) {
+                let frame = CGRect(x: region.minX * CGFloat(texture.width), y: region.minY * CGFloat(texture.height),
+                                   width: region.width * CGFloat(texture.width), height: region.height * CGFloat(texture.height))
+                guard let part = texture.cropping(to: frame.integral) else { return }
+                let width = region.width * 2.08
+                let height = region.height * 4.36
+                let x = Float((0.5 - region.midX) * 2.08)
+                let y = Float((0.5 - region.midY) * 4.36)
+                if lift > 0 {
+                    slab(width, height, CGFloat(lift), corner, shell, x, y, -front - lift / 2)
+                }
+                let panel = SCNPlane(width: width, height: height)
+                panel.cornerRadius = corner
+                let material = SCNMaterial()
+                material.lightingModel = .constant
+                material.diffuse.contents = UIImage(cgImage: part)
+                panel.materials = [material]
+                let panelNode = SCNNode(geometry: panel)
+                panelNode.eulerAngles.y = .pi
+                panelNode.position = SCNVector3(x, y, -front - lift - 0.003)
+                phone.addChildNode(panelNode)
+            }
+            surface(CGRect(x: 0, y: 0, width: 1, height: 1), 0, radius)
+            if profile.thin {
+                surface(CGRect(x: 0.06, y: 0.032, width: 0.88, height: 0.157), 0.055, 0.21)
+            } else if profile.bridge {
+                surface(CGRect(x: 0.055, y: 0.03, width: 0.89, height: 0.23), 0.065, 0.23)
+            } else if profile.layout == .triple {
+                surface(CGRect(x: 0.065, y: 0.033, width: 0.47, height: 0.23), 0.067, 0.24)
+            } else if profile.layout == .diagonal {
+                surface(CGRect(x: 0.053, y: 0.026, width: 0.416, height: 0.202), 0.055, 0.22)
+            } else if profile.layout == .vertical && !profile.key.hasPrefix("iphonex") {
+                surface(CGRect(x: 0.063, y: 0.029, width: 0.274, height: 0.246), 0.052, 0.265)
+            }
+            return view
+        }
         let base = -front - 0.04
         var flash: (Float, Float) = (0.1, 1.87)
         let lenses: [(Float, Float)]
