@@ -133,10 +133,26 @@ class Logger: ObservableObject {
     private var lastwasdivider = false
     private var pendingdivider = false
     private var stdoutpipe: Pipe?
-    private var panding = ""
+    private let inputLock = NSLock()
+    private var pendingBytes = Data()
     private var ogstdout: Int32 = -1
     private var ogstderr: Int32 = -1
+    private let fileLock = NSLock()
     private var logfileurl: URL?
+    private var previousURL: URL? {
+        logfileurl?.deletingLastPathComponent().appendingPathComponent("aura-previous.log")
+    }
+
+    func exportURL(previous: Bool) -> URL? {
+        fileLock.lock()
+        defer { fileLock.unlock() }
+        guard let url = previous ? previousURL : logfileurl,
+              FileManager.default.isReadableFile(atPath: url.path),
+              let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              size > 0 else { return nil }
+        return url
+    }
+
     private var logfilehandle: FileHandle?
 
 
@@ -322,10 +338,19 @@ class Logger: ObservableObject {
             self.lastmessage = nil
             self.repeatCount = 0
         }
+        inputLock.lock()
+        pendingBytes.removeAll()
+        inputLock.unlock()
+        fileLock.lock()
+        defer { fileLock.unlock() }
         if let url = logfileurl {
             try? logfilehandle?.close()
-            try? "".write(to: url, atomically: true, encoding: .utf8)
-            logfilehandle = try? FileHandle(forWritingTo: url)
+            logfilehandle = nil
+            try? Data().write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            if let previous = previousURL, FileManager.default.fileExists(atPath: previous.path) {
+                try? Data().write(to: previous, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            }
+            openLocked()
         }
     }
 
@@ -348,8 +373,7 @@ class Logger: ObservableObject {
         pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
             if data.isEmpty { return }
-            guard let chunk = String(data: data, encoding: .utf8), !chunk.isEmpty else { return }
-            self?.appendraw(chunk)
+            self?.appendraw(data)
         }
     }
 
@@ -369,21 +393,30 @@ class Logger: ObservableObject {
         }
 
         try? pipe.fileHandleForWriting.close()
-        try? pipe.fileHandleForReading.close()
+        // An in-flight readability handler may still own the read end.
         stdoutpipe = nil
-
-        if let handle = logfilehandle {
-            try? handle.synchronize()
-            try? handle.close()
-            logfilehandle = nil
-        }
+        appendraw(Data(), flush: true)
+        fileLock.lock()
+        defer { fileLock.unlock() }
+        try? logfilehandle?.synchronize()
     }
 
-    private func appendraw(_ chunk: String) {
-        let text = panding + chunk
-        let lines = text.components(separatedBy: "\n")
-        panding = lines.last ?? ""
-        let actualLines = lines.dropLast()
+    private func appendraw(_ chunk: Data, flush: Bool = false) {
+        inputLock.lock()
+        defer { inputLock.unlock() }
+        pendingBytes.append(chunk)
+        // Decode complete lines so a split UTF-8 character cannot discard a whole chunk.
+        let end: Data.Index
+        if flush || pendingBytes.count >= 65536 {
+            end = pendingBytes.endIndex
+        } else if let newline = pendingBytes.lastIndex(of: 10) {
+            end = pendingBytes.index(after: newline)
+        } else {
+            return
+        }
+        let text = String(decoding: pendingBytes[..<end], as: UTF8.self)
+        pendingBytes.removeSubrange(..<end)
+        let actualLines = text.split(separator: "\n").map(String.init)
         if !actualLines.isEmpty {
             let filtered = actualLines.filter { !shouldignore($0) }
             DispatchQueue.main.async {
@@ -438,20 +471,19 @@ class Logger: ObservableObject {
     }
 
     private func setuplogfile() {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let manager = FileManager.default
+        guard let docs = manager.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
         let url = docs.appendingPathComponent("aura.log")
         logfileurl = url
-
-        if FileManager.default.fileExists(atPath: url.path) {
-            try? FileManager.default.removeItem(at: url)
+        // Atomic rotation on the same volume. If it fails, keep appending to the existing log.
+        if let previous = previousURL,
+           let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 0 {
+            if Darwin.rename(url.path, previous.path) == 0 {
+                try? manager.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+                                           ofItemAtPath: previous.path)
+            }
         }
-
-        FileManager.default.createFile(atPath: url.path, contents: nil, attributes: [
-            FileAttributeKey.protectionKey: FileProtectionType.none
-        ])
-
-        logfilehandle = try? FileHandle(forWritingTo: url)
-        _ = try? logfilehandle?.seekToEnd()
+        openLocked()
 
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
@@ -468,11 +500,18 @@ class Logger: ObservableObject {
     }
 
     private func reopenlogfileondemand() {
+        fileLock.lock()
+        defer { fileLock.unlock() }
+        openLocked()
+    }
+
+    private func openLocked() {
         if logfilehandle != nil { return }
+        writesSinceSync = 0
         guard let url = logfileurl else { return }
         if !FileManager.default.fileExists(atPath: url.path) {
             FileManager.default.createFile(atPath: url.path, contents: nil, attributes: [
-                FileAttributeKey.protectionKey: FileProtectionType.none
+                FileAttributeKey.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication
             ])
         }
         logfilehandle = try? FileHandle(forWritingTo: url)
@@ -490,11 +529,13 @@ class Logger: ObservableObject {
 
 
     private func appendtofile(_ lines: [String]) {
-        guard let handle = logfilehandle else { return }
         let filtered = lines.filter { !shouldignore($0) }
         guard !filtered.isEmpty else { return }
         let text = filtered.joined(separator: "\n") + "\n"
         guard let data = text.data(using: .utf8) else { return }
+        fileLock.lock()
+        defer { fileLock.unlock() }
+        guard let handle = logfilehandle else { return }
         try? handle.write(contentsOf: data)
 
         writesSinceSync += 1
@@ -510,6 +551,9 @@ class Logger: ObservableObject {
 
 
     private func trimIfNeeded() {
+        if let last = logs.indices.last, logs[last].utf8.count > 65536 {
+            logs[last] = String(logs[last].suffix(16384))
+        }
         let overflow = entries.count - (maxRetainedEntries + trimSlack)
         guard overflow > 0 else { return }
         let dropCount = overflow + trimSlack

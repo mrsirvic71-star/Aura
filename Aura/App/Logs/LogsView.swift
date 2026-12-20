@@ -17,19 +17,21 @@ struct LogsView: View {
 
     @State private var selectedCategory: LogCategory? = nil
     @State private var selectedLevel: LogLevel? = nil
-    @State private var showShareSheet = false
+    private struct Export: Identifiable {
+        let id = UUID()
+        let url: URL
+    }
+    @State private var export: Export?
+    @State private var unavailable = false
     @State private var showClearConfirm = false
     @State private var copiedEntryID: Int? = nil
 
-    private var logsURL: URL {
-        let documentsDirectory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let modernURL = documentsDirectory.appendingPathComponent("aura.log")
-        let legacyURL = documentsDirectory.appendingPathComponent("lara.log")
-
-        if !FileManager.default.fileExists(atPath: modernURL.path) && FileManager.default.fileExists(atPath: legacyURL.path) {
-            return legacyURL
+    private func share(previous: Bool) {
+        guard let url = logger.exportURL(previous: previous) else {
+            unavailable = true
+            return
         }
-        return modernURL
+        export = Export(url: url)
     }
 
     private var filteredEntries: [LogEntry] {
@@ -67,19 +69,24 @@ struct LogsView: View {
             ToolbarItemGroup(placement: .navigationBarTrailing) {
                 Menu {
                     Button {
-                        showShareSheet = true
+                        share(previous: false)
                     } label: {
                         Label(L("Поделиться файлом лога"), systemImage: "square.and.arrow.up")
                     }
                     Button {
+                        share(previous: true)
+                    } label: {
+                        Label(L("Поделиться журналом предыдущего запуска"), systemImage: "clock.arrow.circlepath")
+                    }
+                    Button {
                         copyToClipboard(filteredEntries.map(\.message).joined(separator: "\n"))
                     } label: {
-                        Label(L("Скопировать все логи"), systemImage: "doc.on.doc")
+                        Label(L("Скопировать видимые записи"), systemImage: "doc.on.doc")
                     }
                     Button(role: .destructive) {
                         showClearConfirm = true
                     } label: {
-                        Label(L("Очистить журнал"), systemImage: "trash")
+                        Label(L("Очистить текущий и предыдущий журналы?"), systemImage: "trash")
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")
@@ -87,16 +94,19 @@ struct LogsView: View {
             }
         }
         .confirmationDialogCompat(
-            L("Очистить журнал"),
+            L("Очистить текущий и предыдущий журналы?"),
             isPresented: $showClearConfirm,
             destructiveTitle: L("Удалить всё"),
             cancelTitle: L("Отмена")
         ) {
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            globallogger.clear()
+            logger.clear()
         }
-        .sheet(isPresented: $showShareSheet) {
-            ShareSheet(items: [logsURL])
+        .alert(isPresented: $unavailable) {
+            Alert(title: Text(L("Журнал пуст или недоступен")), dismissButton: .default(Text("OK")))
+        }
+        .sheet(item: $export) { item in
+            ShareSheet(items: [item.url])
         }
     }
 

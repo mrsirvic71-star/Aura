@@ -1,13 +1,13 @@
 import SwiftUI
 
 /// Редактор имени оператора и типа сети в статус-баре.
-/// Пишет в com.apple.springboard.plist через hotd0g/WorseQuery (без джейлбрейка).
-/// Применяется БЫСТРЫМ респрингом (RespringView), а не долгой перезагрузкой.
 struct CarrierNameEditorView: View {
     @AppStorage("carrierName") private var carrierName: String = ""
     @AppStorage("carrierNetwork") private var carrierNetwork: String = ""
     @AppStorage("carrierEnabled") private var enabled: Bool = false
     @AppStorage("carrierOriginal") private var originalName: String = ""
+    @State private var status: String?
+    @State private var applying = false
     @EnvironmentObject private var mgr: AuraManager
 
     private var plistPath: String { "/private/var/mobile/Library/Preferences/com.apple.springboard.plist" }
@@ -35,8 +35,14 @@ struct CarrierNameEditorView: View {
                     }
                     .foregroundColor(.orange)
                 }
+                .disabled(applying)
+                if applying {
+                    ProgressView(L("Применение изменений…"))
+                } else if let status = status {
+                    Text(status).foregroundColor(.red)
+                }
                 Section {
-                    Text(L("Изменения применяются быстрым респрингом. Для iOS 27.0–27.2 используется worse_query, для 27.3+ — hotd0g. После перезагрузки устройства имя может вернуться к стандартному — нажмите «Применить» снова."))
+                    Text(L("После успешной записи интерфейс устройства перезапустится."))
                         .font(.caption).foregroundColor(.secondary)
                 }
             }
@@ -48,17 +54,15 @@ struct CarrierNameEditorView: View {
     private func applyCarrier(restore: Bool) {
         let name = restore ? originalName : carrierName
         let network = restore ? "" : carrierNetwork
-        //Пред Проверяем, что файл реально доступен на запись, прежде чем дёргать exploit.
-        guard FileManager.default.isWritableFile(atPath: plistPath) ||
-              FileManager.default.fileExists(atPath: plistPath) else {
-            globallogger.log(L("Оператор: системный файл недоступен — изменения пропущены, приложение не будет перезапущено."))
+        guard !applying else { return }
+        guard FileManager.default.isWritableFile(atPath: plistPath) else {
+            let message = L("Нет доступа к системным настройкам. Изменения не применены, перезапуск отменён.")
+            status = message
+            globallogger.log(message)
             return
         }
-        let canWrite = FileManager.default.isWritableFile(atPath: plistPath)
-        guard canWrite else {
-            globallogger.log(L("Оператор: нет прав на запись. Подпишите приложение с App Group (worse_query) или используйте hotd0g вручную."))
-            return
-        }
+        status = nil
+        applying = true
         DispatchQueue.global(qos: .userInitiated).async {
             do {
                 // Только worse_query — безопасный путь на iOS 27.0.
@@ -86,11 +90,17 @@ struct CarrierNameEditorView: View {
                 }
                 // Respring только после успешной записи.
                 DispatchQueue.main.async {
+                    self.applying = false
                     if restore { self.enabled = false; self.carrierName = ""; self.carrierNetwork = "" }
                     mgr.respring()
                 }
             } catch {
-                globallogger.log(L("Оператор: запись не удалась (%@). Приложение не перезапущено — безопасно.", error.localizedDescription))
+                let message = L("Не удалось сохранить изменения. Перезапуск отменён. %@", error.localizedDescription)
+                globallogger.log(message)
+                DispatchQueue.main.async {
+                    self.applying = false
+                    self.status = message
+                }
             }
         }
     }

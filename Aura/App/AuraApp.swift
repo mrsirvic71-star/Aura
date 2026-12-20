@@ -157,27 +157,24 @@ private extension AuraApp {
             let accessing = url.startAccessingSecurityScopedResource()
             defer { if accessing { url.stopAccessingSecurityScopedResource() } }
 
-            let documentsDir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+            guard let documentsDir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
+                globallogger.log(L("Импорт отменён. Папка документов недоступна."))
+                return
+            }
             let destinationURL = documentsDir.appendingPathComponent(url.lastPathComponent)
-            try? FileManager.default.removeItem(at: destinationURL)
-
             do {
-                try FileManager.default.copyItem(at: url, to: destinationURL)
+                if url.resolvingSymlinksInPath() != destinationURL.resolvingSymlinksInPath() {
+                    let data = try Data(contentsOf: url, options: .mappedIfSafe)
+                    guard !data.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+                    try data.write(to: destinationURL, options: [.atomic, .completeFileProtectionUnlessOpen])
+                }
                 NotificationCenter.default.post(
                     name: NSNotification.Name("AuraOpenImportedFile"),
                     object: destinationURL,
                     userInfo: ["type": ext]
                 )
             } catch {
-                // Fallback: read data directly and write to destination
-                if let data = try? Data(contentsOf: url), !data.isEmpty {
-                    try? data.write(to: destinationURL, options: [.atomic, .completeFileProtectionUnlessOpen])
-                    NotificationCenter.default.post(
-                        name: NSNotification.Name("AuraOpenImportedFile"),
-                        object: destinationURL,
-                        userInfo: ["type": ext]
-                    )
-                }
+                globallogger.log(L("Не удалось импортировать файл. %@", error.localizedDescription))
             }
         }
     }
