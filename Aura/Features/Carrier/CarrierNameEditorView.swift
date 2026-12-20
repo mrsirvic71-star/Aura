@@ -48,16 +48,28 @@ struct CarrierNameEditorView: View {
     private func applyCarrier(restore: Bool) {
         let name = restore ? originalName : carrierName
         let network = restore ? "" : carrierNetwork
+        //Пред Проверяем, что файл реально доступен на запись, прежде чем дёргать exploit.
+        guard FileManager.default.isWritableFile(atPath: plistPath) ||
+              FileManager.default.fileExists(atPath: plistPath) else {
+            globallogger.log(L("Оператор: системный файл недоступен — изменения пропущены, приложение не будет перезапущено."))
+            return
+        }
+        let canWrite = FileManager.default.isWritableFile(atPath: plistPath)
+        guard canWrite else {
+            globallogger.log(L("Оператор: нет прав на запись. Подпишите приложение с App Group (worse_query) или используйте hotd0g вручную."))
+            return
+        }
         DispatchQueue.global(qos: .userInitiated).async {
             do {
-                // iOS 27.0–27.2: worse_query; 27.3+: hotd0g.
-                let writePlist: (String) throws -> Void = { path in
+                // Только worse_query — безопасный путь на iOS 27.0.
+                // НЕ дёргаем hotd0g автоматически: его XPC-semaphore может уронить приложение.
+                try PosterManager.carrierWrite(path: self.plistPath) { path in
                     guard let dict = NSMutableDictionary(contentsOfFile: path) else {
                         throw NSError(domain: "Carrier", code: 1,
                                       userInfo: [NSLocalizedDescriptionKey: "Не удалось прочитать plist"])
                     }
-                    if originalName.isEmpty, let current = dict["SBCarrierName"] as? String, !current.isEmpty {
-                        DispatchQueue.main.async { originalName = current }
+                    if self.originalName.isEmpty, let current = dict["SBCarrierName"] as? String, !current.isEmpty {
+                        DispatchQueue.main.async { self.originalName = current }
                     }
                     if name.isEmpty {
                         dict.removeObject(forKey: "SBCarrierName")
@@ -67,25 +79,18 @@ struct CarrierNameEditorView: View {
                         dict.setObject(network.isEmpty ? name : "\(name) \(network)",
                                        forKey: "SBSetCachedOperatorName" as NSCopying)
                     }
-                    // In-place запись (без atomically) — не меняем inode.
                     guard dict.write(toFile: path, atomically: false) else {
                         throw NSError(domain: "Carrier", code: 2,
                                       userInfo: [NSLocalizedDescriptionKey: "Не удалось записать plist"])
                     }
                 }
-                do {
-                    try PosterManager.carrierWrite(path: plistPath, body: writePlist)
-                } catch {
-                    try Hotd0gEngine.withAccess(path: plistPath, createDir: false, requireWritable: true, body: writePlist)
-                }
+                // Respring только после успешной записи.
                 DispatchQueue.main.async {
-                    if restore { enabled = false; carrierName = ""; carrierNetwork = "" }
-                    mgr.respring()   // быстрый респринг
+                    if restore { self.enabled = false; self.carrierName = ""; self.carrierNetwork = "" }
+                    mgr.respring()
                 }
             } catch {
-                DispatchQueue.main.async {
-                    globallogger.log(L("Не удалось изменить оператора: %@", error.localizedDescription))
-                }
+                globallogger.log(L("Оператор: запись не удалась (%@). Приложение не перезапущено — безопасно.", error.localizedDescription))
             }
         }
     }

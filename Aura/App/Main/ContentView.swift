@@ -818,21 +818,30 @@ struct ContentView: View {
 
     private func startHotd0g() {
         guard !hotd0gBusy, !hotd0gReady else { return }
+        let v = UIDevice.current.systemVersion.split(separator: ".").compactMap { Int($0) }
+        let major = v.first ?? 0
+        guard Hotd0gEngine.isSupported(os: (major, v.count > 1 ? v[1] : 0, v.count > 2 ? v[2] : 0)) else {
+            hotd0gErrorMessage = "hotd0g не поддерживает iOS \(UIDevice.current.systemVersion) — запуск отменён."
+            return
+        }
         hotd0gBusy = true
         hotd0gErrorMessage = nil
         DispatchQueue.global(qos: .userInitiated).async {
-            do {
-                try Hotd0gEngine.prepare()
-                DispatchQueue.main.async {
-                    self.hotd0gReady = true
-                    self.hotd0gBusy = false
-                }
-            } catch {
-                let message = error.localizedDescription
-                DispatchQueue.main.async {
+            // `Hotd0gEngine.prepare()` может кидать ObjC NSException внутри XPC —
+            // ловим его, чтобы не уронить приложение.
+            var caught: String?
+            let result = AuraExceptionGuard.run {
+                do { try Hotd0gEngine.prepare() }
+                catch { caught = error.localizedDescription }
+            }
+            if let result { caught = result }
+            DispatchQueue.main.async {
+                self.hotd0gBusy = false
+                if let caught {
                     self.hotd0gReady = false
-                    self.hotd0gBusy = false
-                    self.hotd0gErrorMessage = message
+                    self.hotd0gErrorMessage = caught
+                } else {
+                    self.hotd0gReady = true
                 }
             }
         }

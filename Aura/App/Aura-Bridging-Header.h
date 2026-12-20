@@ -38,6 +38,7 @@ CFTypeRef _Nullable SecTaskCopyValueForEntitlement(SecTaskRef _Nonnull task, CFS
 #import "vm_unaligned_copy_switch_race.h"
 #import "grant_full_disk_access.h"
 #import "worse_query.h"
+#import "AuraExceptionGuard.h"
 #import "pathleak.h"
 #import "BQCore.h"
 #import "../Exploits/Hotd0g/Hotd0gShim.h"
