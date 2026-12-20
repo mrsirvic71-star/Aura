@@ -4,6 +4,7 @@ import UIKit
 import GLTFSceneKit
 
 struct AuraPhoneStudio: View {
+    let customWallpaper: Bool
     let title: String
     let asset: String
     let wallpaper: UIImage?
@@ -26,7 +27,7 @@ struct AuraPhoneStudio: View {
                 Button { dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.title) }
                     .accessibilityLabel(L("Закрыть"))
             }
-            PhoneScene(asset: asset, wallpaper: wallpaper, compact: false,
+            PhoneScene(asset: asset, title: title, wallpaper: wallpaper, customWallpaper: customWallpaper, compact: false,
                        yaw: yaw + Double(drag.width) * 0.012, pitch: tilt(drag.height), zoom: scale(pinch))
                 .background(RadialGradient(colors: [.mint.opacity(0.23), .clear], center: .center, startRadius: 0, endRadius: 230))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -56,20 +57,22 @@ struct AuraPhoneStudio: View {
 }
 
 struct AuraPhoneMiniature: View {
+    let title: String
     let asset: String
     let wallpaperData: Data
     let defaultWallpaper: String?
 
     private struct Selection: Hashable {
+        let title: String
         let asset: String
         let image: Data
         let fallback: String?
     }
 
     var body: some View {
-        PhoneScene(asset: asset, wallpaper: UIImage(data: wallpaperData) ?? defaultWallpaper.flatMap { UIImage(named: $0) },
-                   compact: true, yaw: -0.39, pitch: 0.075, zoom: 1)
-            .id(Selection(asset: asset, image: wallpaperData, fallback: defaultWallpaper))
+        PhoneScene(asset: asset, title: title, wallpaper: UIImage(data: wallpaperData) ?? defaultWallpaper.flatMap { UIImage(named: $0) },
+                   customWallpaper: !wallpaperData.isEmpty, compact: true, yaw: -0.39, pitch: 0.075, zoom: 1)
+            .id(Selection(title: title, asset: asset, image: wallpaperData, fallback: defaultWallpaper))
             .accessibilityLabel(L("3D-модель телефона"))
             .accessibilityHint(L("Проведите влево или вправо для вращения"))
     }
@@ -135,7 +138,9 @@ private final class PhoneViewport: SCNView {
 
 private struct PhoneScene: UIViewRepresentable {
     let asset: String
+    let title: String
     let wallpaper: UIImage?
+    let customWallpaper: Bool
     let compact: Bool
     let yaw: Double
     let pitch: Double
@@ -298,14 +303,73 @@ private struct PhoneScene: UIViewRepresentable {
         }
     }
 
+    private static let models: [String: String] = [
+        "iPhone 6s Silver": "AuraPhone000",
+        "iPhone 6s Space Gray": "AuraPhone001",
+        "iPhone 6s Gold": "AuraPhone002",
+        "iPhone 6s Rose Gold": "AuraPhone003",
+        "iPhone 6s Plus Silver": "AuraPhone004",
+        "iPhone 6s Plus Space Gray": "AuraPhone005",
+        "iPhone 6s Plus Gold": "AuraPhone006",
+        "iPhone 6s Plus Rose Gold": "AuraPhone007",
+        "iPhone SE Silver": "AuraPhone008",
+        "iPhone SE Space Gray": "AuraPhone009",
+        "iPhone SE Gold": "AuraPhone010",
+        "iPhone SE Rose Gold": "AuraPhone011",
+        "iPhone SE (2nd Gen) White": "AuraPhone013",
+        "iPhone SE (2nd Gen) PRODUCT(RED)": "AuraPhone014",
+        "iPhone SE (3rd Gen) PRODUCT(RED)": "AuraPhone017",
+        "iPhone 7 Black": "AuraPhone018",
+        "iPhone 7 Jet Black": "AuraPhone019",
+        "iPhone 7 Silver": "AuraPhone020",
+        "iPhone 7 Gold": "AuraPhone021",
+        "iPhone 7 Rose Gold": "AuraPhone022",
+        "iPhone 7 PRODUCT(RED)": "AuraPhone023",
+        "iPhone 7 Plus Black": "AuraPhone024",
+        "iPhone 7 Plus Jet Black": "AuraPhone025",
+        "iPhone 7 Plus Silver": "AuraPhone026",
+        "iPhone 7 Plus Gold": "AuraPhone027",
+        "iPhone 7 Plus Rose Gold": "AuraPhone028",
+        "iPhone 7 Plus PRODUCT(RED)": "AuraPhone029",
+        "iPhone 8 Space Gray": "AuraPhone030",
+        "iPhone 8 Silver": "AuraPhone031",
+        "iPhone 8 Gold": "AuraPhone032",
+        "iPhone 8 PRODUCT(RED)": "AuraPhone033",
+        "iPhone 8 Plus Space Gray": "AuraPhone034",
+        "iPhone 8 Plus Silver": "AuraPhone035",
+        "iPhone 8 Plus Gold": "AuraPhone036",
+        "iPhone 8 Plus PRODUCT(RED)": "AuraPhone037",
+        "iPhone XS Gold": "AuraPhone042",
+        "iPhone XS Max Gold": "AuraPhone045",
+        "iPhone 12 mini Black": "AuraPhone066",
+        "iPhone 12 Black": "AuraPhone077",
+        "iPhone 14 Starlight": "AuraPhone113",
+        "iPhone 14 Plus Starlight": "AuraPhone119",
+        "iPhone 15 Plus Black": "AuraPhone134",
+        "iPhone 16e Black": "AuraPhone156",
+        "iPhone 16e White": "AuraPhone157",
+        "iPhone 17 Cosmic Orange": "AuraPhone168",
+        "iPhone 17e Black": "AuraPhone172",
+        "iPhone 17e White": "AuraPhone173",
+        "iPhone 18 Pro Black": "AuraPhone184",
+        "iPhone 18 Pro Silver": "AuraPhone185",
+        "iPhone 18 Pro Blue": "AuraPhone186",
+        "iPhone 18 Pro Max Black": "AuraPhone187",
+        "iPhone 18 Pro Max Silver": "AuraPhone188",
+        "iPhone 18 Pro Max Blue": "AuraPhone189",
+        "iPhone Duo Black": "AuraPhone190",
+        "iPhone Duo Silver": "AuraPhone191",
+        "iPhone 15 Pro Max Black Titanium": "iphone15pro",
+        "iPhone 17 Pro Silver": "iphone17pro",
+        "iPhone 17 Pro Max Cosmic Orange": "iphone17promax",
+    ]
+
     private func realModelURL() -> URL? {
-        let key = asset.lowercased()
-        let name: String
-        if key.contains("17") && key.contains("max") { name = "iphone17promax" }
-        else if key.contains("17") { name = "iphone17pro" }
-        else if key.contains("15") { name = "iphone15pro" }
-        else { return nil }
+        let model = title.replacingOccurrences(of: "\u{00A0}", with: " ")
+        guard let name = Self.models[model] else { return nil }
+        if customWallpaper && !name.hasPrefix("AuraPhone") { return nil }
         return Bundle.main.url(forResource: name, withExtension: "glb", subdirectory: "PhoneModels")
+            ?? Bundle.main.url(forResource: name, withExtension: "glb")
     }
 
     func makeUIView(context: Context) -> SCNView {
@@ -338,21 +402,33 @@ private struct PhoneScene: UIViewRepresentable {
             let box = phone.boundingBox
             let maxDim = max(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z)
             if maxDim > 0 {
-                let target: Float = 3.6
+                let target: Float = 4.36
                 let k = target / maxDim
                 // Масштаб модели кладём на дочерний узел, чтобы updateUIView
                 // мог свободно менять zoom на родительском "handset".
                 let content = SCNNode()
                 for child in phone.childNodes { child.removeFromParentNode(); content.addChildNode(child) }
+                let center = SCNVector3((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2, (box.min.z + box.max.z) / 2)
+                content.pivot = SCNMatrix4MakeTranslation(center.x, center.y, center.z)
+                if asset.lowercased() == "iphone15problack" { content.eulerAngles.y = .pi }
+                if realModelURL()?.lastPathComponent.hasPrefix("AuraPhone") == true {
+                    let display = screenImage()
+                    content.enumerateChildNodes { node, _ in
+                        for material in node.geometry?.materials ?? [] where material.name == "Display" {
+                            material.diffuse.contents = display
+                            material.lightingModel = .constant
+                        }
+                    }
+                }
                 content.scale = SCNVector3(k, k, k)
                 phone.addChildNode(content)
             }
             // Камера и свет для реальной модели.
             let camera = SCNNode()
             camera.camera = SCNCamera()
-            camera.camera?.fieldOfView = 38
+            camera.camera?.fieldOfView = 34
             camera.camera?.zNear = 0.1
-            camera.position = SCNVector3(0, 0, 5.2)
+            camera.position = SCNVector3(0, 0, 9.5)
             scene.rootNode.addChildNode(camera)
             view.pointOfView = camera
             let ambient = SCNNode(); ambient.light = SCNLight(); ambient.light?.type = .ambient

@@ -15,7 +15,7 @@ extension DeviceStatusHeaderView {
             }.buttonStyle(.plain)
             if !folded {
             HStack(spacing: 12) {
-                AuraPhoneMiniature(asset: resolvedDeviceAsset ?? "", wallpaperData: previewData,
+                AuraPhoneMiniature(title: currentDisplayName(), asset: resolvedDeviceAsset ?? "", wallpaperData: previewData,
                                    defaultWallpaper: wallpaperAssetName)
                     .frame(width: 112, height: 184)
                     .background(RadialGradient(colors: [.mint.opacity(0.32), .clear],
@@ -83,7 +83,7 @@ extension DeviceStatusHeaderView {
             }
             .buttonStyle(.plain)
             .fullScreenCover(isPresented: $showingStudio) {
-                AuraPhoneStudio(title: currentDisplayName(), asset: resolvedDeviceAsset ?? "",
+                AuraPhoneStudio(customWallpaper: !previewData.isEmpty, title: currentDisplayName(), asset: resolvedDeviceAsset ?? "",
                                 wallpaper: UIImage(data: previewData) ?? wallpaperAssetName.flatMap { UIImage(named: $0) })
             }
             AuraDeviceMetrics()
