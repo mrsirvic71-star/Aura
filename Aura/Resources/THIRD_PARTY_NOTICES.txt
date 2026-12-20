@@ -136,8 +136,8 @@ Aura is not affiliated with or endorsed by Apple Inc. or any of the
 upstream authors listed above.
 
 3D Phone Models (CC BY 4.0)
-- iphone15pro.glb — iPhone 15 Pro by Sketcher (@jnanbr07), CC BY 4.0,
-  https://sketchfab.com/3d-models/iphone-15-pro-9e045e469d514fea9dda2ccd161f5fa3
+- iphone15pro.glb - Apple iPhone 15 Pro Max Black by polyman (@Polyman_3D), CC BY 4.0,
+  https://sketchfab.com/3d-models/apple-iphone-15-pro-max-black-df17520841214c1792fb8a44c6783ee7
 - iphone17pro.glb — iPhone 17 Pro by Ranguel, CC BY 4.0,
   https://sketchfab.com/3d-models/iphone-17-pro-4541aa8a28324b33a2baaf81d263aaec
 - iphone17promax.glb — iPhone 17 Pro Max by MajdyModels (@MG990), CC BY 4.0,
